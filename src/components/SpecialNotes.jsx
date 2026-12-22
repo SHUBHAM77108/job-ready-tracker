@@ -1,7 +1,10 @@
 import { Fragment, useMemo, useState } from "react";
-import { ArrowLeft, BookMarked, Copy, Eye, EyeOff, Lock, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
+import { AlignLeft, ArrowLeft, BookMarked, Copy, ExternalLink, Eye, EyeOff, Image as ImageIcon, Link2, Lock, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
 import Modal from "./Modal";
 import Button from "./Button";
+import { SingleSelectMenu } from "./SelectMenu.jsx";
+import { isImageUrl } from "./TaskResourcesModal.jsx";
+import { cleanUrl } from "../services/taskWork";
 import { makeId } from "../utils/dates";
 
 const URL_PATTERN = /(https?:\/\/[^\s<>"']+)/g;
@@ -9,6 +12,29 @@ const URL_PATTERN = /(https?:\/\/[^\s<>"']+)/g;
 const linkify = text => String(text || "").split(URL_PATTERN).map((part, i) => i % 2 ? <a key={i} href={part} target="_blank" rel="noreferrer">{part}</a> : <Fragment key={i}>{part}</Fragment>);
 const shortDate = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : ""; };
 const longDate = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""; };
+const hostOf = rawUrl => { try { return new URL(rawUrl).hostname.replace(/^www\./, ""); } catch { return rawUrl; } };
+
+// A special note has a type the user picks: "text", "url" or "image".
+// The content itself stays in `body` (text, or the URL / image URL), so
+// older notes without a type keep working — a lone image URL is shown
+// as a picture automatically.
+export const noteKind = note => {
+  if (note?.kind === "url" || note?.kind === "image" || note?.kind === "text") return note.kind;
+  const body = String(note?.body || "").trim();
+  if (/^https?:\/\/\S+$/.test(body) && isImageUrl(body)) return "image";
+  return "text";
+};
+
+const NOTE_TYPE_OPTIONS = [
+  { value: "text", label: "Text", hint: "Write anything — links inside stay clickable" },
+  { value: "url", label: "URL", hint: "One link, shown as an openable card" },
+  { value: "image", label: "Image", hint: "Image URL — the picture is shown" },
+];
+
+const KindIcon = ({ kind, size = 15 }) =>
+  kind === "image" ? <ImageIcon size={size} /> : kind === "url" ? <Link2 size={size} /> : <AlignLeft size={size} />;
+
+const KIND_LABEL = { text: "Text", url: "URL", image: "Image" };
 
 // Notes that stay with you on every page: important links, passwords, key topics. Opened from the top bar.
 // The list shows small cards (title + a short preview); tap a card to read the whole note.
@@ -18,21 +44,29 @@ export default function SpecialNotes({ state, update, flash, onClose }) {
   const [openId, setOpenId] = useState(null);     // note shown in full
   const [revealed, setRevealed] = useState(false);
   const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
   const needle = query.trim().toLowerCase();
   const visible = useMemo(() => notes.filter(n => !needle || `${n.title} ${n.hidden ? "" : n.body}`.toLowerCase().includes(needle)), [notes, needle]);
   const current = openId ? notes.find(n => n.id === openId) || null : null;
 
   const write = list => update(s => ({ ...s, specialNotes: list(s.specialNotes || []) }));
   const open = id => { setRevealed(false); setOpenId(id); };
-  const startNew = () => setEditing({ id: makeId(), title: "", body: "", hidden: false, isNew: true });
+  const startNew = () => { setError(""); setEditing({ id: makeId(), title: "", body: "", kind: "text", hidden: false, isNew: true }); };
+  const startEdit = note => { setError(""); setEditing({ ...note, kind: noteKind(note) }); };
   const save = e => {
     e.preventDefault();
-    const title = editing.title.trim(), body = editing.body.trim();
-    if (!title && !body) { flash("Write a title or some text first."); return; }
-    const note = { id: editing.id, title: title || "Untitled note", body: editing.body.replace(/\s+$/, ""), hidden: !!editing.hidden, createdAt: editing.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const kind = editing.kind || "text";
+    const title = editing.title.trim();
+    let body = editing.body.trim();
+    if (kind === "url" || kind === "image") {
+      const clean = cleanUrl(body);
+      if (!clean) { setError(kind === "image" ? "Add a valid image address, like https://…/image.png" : "Add a valid web address, like https://example.com/…"); return; }
+      body = clean;
+    } else if (!title && !body) { setError("Write a title or some text first."); return; }
+    const note = { id: editing.id, title: title || (kind === "text" ? "Untitled note" : hostOf(body)), body: kind === "text" ? editing.body.replace(/\s+$/, "") : body, kind, hidden: !!editing.hidden, createdAt: editing.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
     write(list => editing.isNew ? [note, ...list] : list.map(n => n.id === note.id ? note : n));
     if (!editing.isNew) open(note.id);
-    setEditing(null);
+    setEditing(null); setError("");
     flash("Special note saved.");
   };
   const remove = note => { if (!confirm(`Delete “${note.title}”? This cannot be undone.`)) return; write(list => list.filter(n => n.id !== note.id)); setOpenId(null); flash("Special note deleted."); };
@@ -41,30 +75,46 @@ export default function SpecialNotes({ state, update, flash, onClose }) {
   const back = (label, onClick) => <button type="button" className="sn-back" onClick={onClick}><ArrowLeft size={15} /> {label}</button>;
 
   /* ---------- create / edit ---------- */
-  if (editing) return <Modal title={editing.isNew ? "New special note" : "Edit special note"} subtitle="Always here, on every page" size="lg" onClose={onClose}>
-    <form className="sn-form" onSubmit={save}>
-      <label>Title<input value={editing.title} onChange={e => setEditing({ ...editing, title: e.target.value })} placeholder="e.g. GitHub login, Interview links, Important topics" autoFocus /></label>
-      <label>Note<textarea rows={9} value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="Links, passwords, topics… anything you always want to see." /></label>
-      <label className="inline-check"><input type="checkbox" checked={!!editing.hidden} onChange={e => setEditing({ ...editing, hidden: e.target.checked })} /> <Lock size={13} /> Hide the text until I tap Show (good for passwords)</label>
-      <div className="form-actions"><Button variant="secondary" type="button" onClick={() => setEditing(null)}>Cancel</Button><Button type="submit"><Save size={14} /> Save note</Button></div>
-    </form>
-  </Modal>;
+  if (editing) {
+    const kind = editing.kind || "text";
+    const imagePreview = kind === "image" ? cleanUrl(editing.body) : null;
+    return <Modal title={editing.isNew ? "New special note" : "Edit special note"} subtitle="Always here, on every page" size="lg" onClose={onClose}>
+      <form className="sn-form" onSubmit={save}>
+        <SingleSelectMenu label="Type" options={NOTE_TYPE_OPTIONS} value={kind} onChange={value => { setEditing({ ...editing, kind: value }); setError(""); }} />
+        <label>Title<input value={editing.title} onChange={e => setEditing({ ...editing, title: e.target.value })} placeholder={kind === "image" ? "e.g. Architecture diagram" : kind === "url" ? "e.g. Interview links" : "e.g. GitHub login, Important topics"} autoFocus /></label>
+        {kind === "text" && <label>Note<textarea rows={9} value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="Links, passwords, topics… anything you always want to see." /></label>}
+        {kind === "url" && <label>URL<input value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="https://…" inputMode="url" autoCapitalize="none" /></label>}
+        {kind === "image" && <label>Image URL<input value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="https://…/image.png" inputMode="url" autoCapitalize="none" /></label>}
+        {imagePreview && <span className="sn-image-preview"><img src={imagePreview} alt={editing.title || "Note image"} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = "none"; }} onLoad={e => { e.currentTarget.style.display = ""; }} /></span>}
+        <label className="inline-check"><input type="checkbox" checked={!!editing.hidden} onChange={e => setEditing({ ...editing, hidden: e.target.checked })} /> <Lock size={13} /> Hide the content until I tap Show (good for passwords)</label>
+        {error && <div className="error-box" role="alert">{error}</div>}
+        <div className="form-actions"><Button variant="secondary" type="button" onClick={() => setEditing(null)}>Cancel</Button><Button type="submit"><Save size={14} /> Save note</Button></div>
+      </form>
+    </Modal>;
+  }
 
-  /* ---------- one note, full text ---------- */
+  /* ---------- one note, full content ---------- */
   if (current) {
+    const kind = noteKind(current);
     const masked = current.hidden && !revealed;
     return <Modal title="Special notes" subtitle="Always here, on every page" size="lg" onClose={onClose}>
       {back("All notes", () => setOpenId(null))}
       <article className="sn-view">
         <div className="sn-view-head">
           <h3>{current.hidden && <Lock size={15} />}{current.title}</h3>
-          <small>{current.updatedAt && current.updatedAt !== current.createdAt ? `Updated ${longDate(current.updatedAt)}` : current.createdAt ? `Saved ${longDate(current.createdAt)}` : ""}</small>
+          <small><span className="sn-kind-label"><KindIcon kind={kind} size={12} /> {KIND_LABEL[kind]}</span>{current.updatedAt && current.updatedAt !== current.createdAt ? ` · Updated ${longDate(current.updatedAt)}` : current.createdAt ? ` · Saved ${longDate(current.createdAt)}` : ""}</small>
         </div>
-        <div className={`sn-full ${masked ? "is-masked" : ""}`}>{!current.body ? <span className="sn-empty">This note has no text.</span> : masked ? "••••••••••" : linkify(current.body)}</div>
+        {masked
+          ? <div className="sn-full is-masked">••••••••••</div>
+          : kind === "image"
+            ? <a className="sn-image-full" href={current.body} target="_blank" rel="noreferrer"><img src={current.body} alt={current.title} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = "none"; }} /><span className="sn-image-url">{current.body} <ExternalLink size={12} /></span></a>
+            : kind === "url"
+              ? <a className="sn-url-card" href={current.body} target="_blank" rel="noreferrer"><span className="sn-icon"><Link2 size={16} /></span><span className="sn-url-copy"><strong>{hostOf(current.body)}</strong><small>{current.body}</small></span><ExternalLink size={15} /></a>
+              : <div className="sn-full">{!current.body ? <span className="sn-empty">This note has no text.</span> : linkify(current.body)}</div>}
         <div className="sn-view-actions">
           {current.hidden && <Button variant="secondary" onClick={() => setRevealed(v => !v)}>{revealed ? <EyeOff size={14} /> : <Eye size={14} />} {revealed ? "Hide" : "Show"}</Button>}
           {current.body && <Button variant="secondary" onClick={() => copy(current)}><Copy size={14} /> Copy</Button>}
-          <Button variant="secondary" onClick={() => setEditing({ ...current })}><Pencil size={14} /> Edit</Button>
+          <Button variant="secondary" onClick={() => startEdit(current)}><Pencil size={14} /> Edit</Button>
           <Button variant="secondary" className="danger-text" onClick={() => remove(current)}><Trash2 size={14} /> Delete</Button>
         </div>
       </article>
@@ -77,13 +127,18 @@ export default function SpecialNotes({ state, update, flash, onClose }) {
       {notes.length > 3 && <label className="search-pill"><Search size={14} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search notes…" aria-label="Search special notes" /></label>}
       <Button onClick={startNew}><Plus size={14} /> Add note</Button>
     </div>
-    {!notes.length && <div className="empty-state small"><div className="empty-icon"><BookMarked size={22} /></div><h3>Keep important things handy</h3><p>Add links, passwords, key topics or anything else you always want to find quickly. Add as many notes as you like, each with its own title.</p></div>}
+    {!notes.length && <div className="empty-state small"><div className="empty-icon"><BookMarked size={22} /></div><h3>Keep important things handy</h3><p>Add a text note, a link or an image — anything you always want to find quickly. Add as many notes as you like, each with its own title.</p></div>}
     {notes.length > 0 && <div className="sn-grid">
-      {visible.map(note => <button type="button" className="sn-tile" key={note.id} onClick={() => open(note.id)} aria-label={`Open note ${note.title}`}>
-        <span className="sn-tile-top"><span className="sn-icon">{note.hidden ? <Lock size={15} /> : <BookMarked size={15} />}</span><small>{shortDate(note.updatedAt || note.createdAt)}</small></span>
-        <strong>{note.title}</strong>
-        <span className={`sn-preview ${note.hidden ? "is-masked" : ""}`}>{note.hidden ? "Hidden note · tap to open" : (note.body || "No text").replace(/\s+/g, " ")}</span>
-      </button>)}
+      {visible.map(note => {
+        const kind = noteKind(note);
+        return <button type="button" className="sn-tile" key={note.id} onClick={() => open(note.id)} aria-label={`Open note ${note.title}`}>
+          <span className="sn-tile-top"><span className="sn-icon">{note.hidden ? <Lock size={15} /> : <KindIcon kind={kind} />}</span><small>{KIND_LABEL[kind]} · {shortDate(note.updatedAt || note.createdAt)}</small></span>
+          <strong>{note.title}</strong>
+          {kind === "image" && !note.hidden
+            ? <span className="sn-tile-image"><img src={note.body} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.parentElement.style.display = "none"; }} /></span>
+            : <span className={`sn-preview ${note.hidden ? "is-masked" : ""}`}>{note.hidden ? "Hidden note · tap to open" : kind === "url" ? hostOf(note.body) : (note.body || "No text").replace(/\s+/g, " ")}</span>}
+        </button>;
+      })}
     </div>}
     {needle && !visible.length && <p className="muted-text">No note matches “{query}”.</p>}
     <p className="sn-hint"><Lock size={12} /> Notes are saved in your account together with the rest of your tracker. For very sensitive passwords (banking, email) a password manager is safer.</p>

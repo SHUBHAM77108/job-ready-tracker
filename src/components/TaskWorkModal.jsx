@@ -16,11 +16,19 @@ export default function TaskWorkModal({ task, dateLabel, onSave, onClose }) {
     e.preventDefault();
     const links = [], images = [];
     for (const [i, l] of draft.links.entries()) {
+      const kind = l.kind === "text" || l.kind === "image" ? l.kind : "link";
+      if (kind === "text") {
+        const text = (l.text || "").trim();
+        if (!text && !l.title?.trim()) continue;
+        if (!text) return setError(`Resource ${i + 1}: write some text (or remove the row).`);
+        links.push({ id: l.id, kind, title: (l.title || "").trim() || text.split("\n")[0].slice(0, 60), text, url: "" });
+        continue;
+      }
       const url = cleanUrl(l.url);
       if (url === null) return setError(`Resource ${i + 1}: this is not a valid web address.`);
       if (!url && !l.title?.trim()) continue;
       if (!url) return setError(`Resource ${i + 1}: add its web address (or remove the row).`);
-      links.push({ id: l.id, title: (l.title || "").trim(), url });
+      links.push({ id: l.id, kind, title: (l.title || "").trim(), url, text: "" });
     }
     for (const [i, im] of draft.images.entries()) {
       const url = cleanUrl(im.url);
@@ -39,12 +47,20 @@ export default function TaskWorkModal({ task, dateLabel, onSave, onClose }) {
       </label>
 
       <div className="work-section">
-        <div className="work-section-head"><h3><Link2 size={15} /> Resources & websites</h3><span>Articles, videos, docs, GitHub, any website you used</span></div>
-        {draft.links.map((l, i) => <div className="work-row" key={l.id}>
-          <label>Title<input value={l.title || ""} onChange={e => setLink(l.id, { title: e.target.value })} placeholder="e.g. MDN – Closures" /></label>
-          <label>Web address<input value={l.url || ""} onChange={e => setLink(l.id, { url: e.target.value })} placeholder="https://developer.mozilla.org/…" inputMode="url" autoCapitalize="none" /></label>
-          <button type="button" className="icon-button danger" aria-label={`Remove resource ${i + 1}`} onClick={() => setDraft(d => ({ ...d, links: d.links.filter(x => x.id !== l.id) }))}><Trash2 size={15} /></button>
-        </div>)}
+        <div className="work-section-head"><h3><Link2 size={15} /> Resources & websites</h3><span>Pick a type: a link, a text note, or an image URL</span></div>
+        {draft.links.map((l, i) => {
+          const kind = l.kind === "text" || l.kind === "image" ? l.kind : "link";
+          const preview = kind === "image" ? cleanUrl(l.url) : null;
+          return <div className="work-row work-resource-row" key={l.id}>
+            <label>Type<select value={kind} onChange={e => setLink(l.id, { kind: e.target.value })} aria-label={`Resource ${i + 1} type`}><option value="link">Link</option><option value="text">Text</option><option value="image">Image</option></select></label>
+            <label>Title<input value={l.title || ""} onChange={e => setLink(l.id, { title: e.target.value })} placeholder="e.g. MDN – Closures" /></label>
+            {kind === "text"
+              ? <label>Text<textarea rows={3} value={l.text || ""} onChange={e => setLink(l.id, { text: e.target.value })} placeholder="Write the note here…" /></label>
+              : <label>{kind === "image" ? "Image URL" : "Web address"}<input value={l.url || ""} onChange={e => setLink(l.id, { url: e.target.value })} placeholder={kind === "image" ? "https://…/image.png" : "https://developer.mozilla.org/…"} inputMode="url" autoCapitalize="none" /></label>}
+            {preview && <span className="res-image-preview work-resource-preview"><img src={preview} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = "none"; }} onLoad={e => { e.currentTarget.style.display = ""; }} /></span>}
+            <button type="button" className="icon-button danger" aria-label={`Remove resource ${i + 1}`} onClick={() => setDraft(d => ({ ...d, links: d.links.filter(x => x.id !== l.id) }))}><Trash2 size={15} /></button>
+          </div>;
+        })}
         <Button variant="secondary" type="button" onClick={() => setDraft(d => ({ ...d, links: [...d.links, { id: makeId(), title: "", url: "" }] }))}><Plus size={14} /> Add resource</Button>
       </div>
 

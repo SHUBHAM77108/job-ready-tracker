@@ -469,3 +469,60 @@
 .dashboard-side .streak-compact{max-width:none;margin:0;width:100%}
 .dashboard-side{display:flex;flex-direction:column;gap:16px;min-width:0}
 @media (max-width:900px){.dashboard-grid{display:flex;flex-direction:column}.dashboard-side{order:2}}
+
+/* fix21: note/resource type select, image previews, equal-height overview */
+.sn-form .when-label{font-size:12px;font-weight:700;color:var(--muted)}
+.sn-kind-label{display:inline-flex;align-items:center;gap:4px;color:var(--green);font-weight:700}
+.sn-image-preview,.sn-image-full{display:grid;gap:6px}
+.sn-image-preview img,.sn-image-full img{width:100%;max-height:min(52vh,440px);object-fit:contain;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.sn-image-full{text-decoration:none;color:var(--muted);font-size:12px}
+.sn-image-url{display:inline-flex;align-items:center;gap:5px;overflow-wrap:anywhere}
+.sn-url-card{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);text-decoration:none;transition:border-color .15s}
+.sn-url-card:hover{border-color:color-mix(in srgb,var(--green) 55%,var(--line))}
+.sn-url-copy{flex:1;min-width:0;display:grid;gap:2px}
+.sn-url-copy strong{font-size:15px;overflow-wrap:anywhere}
+.sn-url-copy small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.sn-tile-image{display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.sn-tile-image img{display:block;width:100%;height:92px;object-fit:cover}
+.res-kind-icon.kind-image{background:var(--green-soft);color:var(--green)}
+.res-kind-icon.kind-text{background:var(--bg);color:var(--muted)}
+.res-kind-label.kind-image{color:var(--green)}
+.res-kind-label.kind-text{color:var(--muted)}
+.res-text-title{font-size:14px;color:var(--ink)}
+.res-text-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.55;color:var(--ink)}
+.res-image-preview{display:block;margin-top:6px;border-radius:10px;overflow:hidden;border:1px solid var(--line);max-width:420px}
+.res-image-preview img{display:block;width:100%;max-height:260px;object-fit:contain;background:var(--bg)}
+.res-add .when-label,.res-edit-fields .when-label{font-size:13px;font-weight:600;color:var(--ink)}
+.res-add-fields textarea,.res-edit-fields textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 11px;font-size:14px;resize:vertical}
+.res-add-fields textarea:focus,.res-edit-fields textarea:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.res-add-fields .res-image-preview,.res-edit-fields .res-image-preview{grid-column:1/-1}
+.work-resource-row select,.work-resource-row textarea{width:100%;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 11px;font-size:14px}
+.work-resource-row textarea{resize:vertical}
+.work-resource-preview{grid-column:1/-1}
+/* Overview: left schedule matches the right column height
+   (Study streak + Plan at a glance + Progress overview). Opening the
+   streak calendar grows the right side, and the schedule grows with it;
+   its task list scrolls inside. */
+.dashboard-grid{align-items:stretch}
+.dashboard-grid>.panel{display:flex;flex-direction:column;min-height:0}
+.dashboard-grid>.panel .sched-scroll{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+@media (max-width:900px){
+  .dashboard-grid>.panel{height:auto}
+  .dashboard-grid>.panel .sched-scroll{flex:none;max-height:70vh}
+}
+
+/* fix22: roadmap header, imp topic badge, search icon spacing */
+.roadmap-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.roadmap-head-copy{min-width:0;flex:1 1 260px}
+.roadmap-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.roadmap-head-actions .button{min-height:40px}
+.roadmap-progress-row{display:flex;align-items:center;gap:12px;margin-top:6px}
+.roadmap-progress-row .progress-track{flex:1;min-width:0}
+.roadmap-progress-label{flex:none;font-size:12.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+.topic-number.is-imp{background:color-mix(in srgb,#f5b301 18%,var(--surface));border-color:color-mix(in srgb,#f5b301 55%,var(--line));color:#f5b301}
+.imp-badge{display:inline-flex;align-items:center;gap:3px;margin-right:7px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,#f5b301 16%,transparent);color:#f5b301;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}
+.topic-tools .topic-search{position:relative}
+.topic-tools .topic-search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);z-index:1;pointer-events:none}
+.topic-tools .topic-search input{padding-left:42px!important;padding-right:40px!important;box-sizing:border-box}
+.topic-tools .topic-search-clear{right:7px;top:50%;transform:translateY(-50%)}
+@media (max-width:640px){.roadmap-head-actions{margin-left:0;width:100%}.roadmap-head-actions .button{flex:1 1 auto;justify-content:center}}

@@ -18,8 +18,11 @@
 export const taskResourceKey = (name) =>
   String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
 
-const linkIdentity = (link) =>
-  String(link?.url || "").trim().toLowerCase().replace(/\/+$/, "");
+const linkIdentity = (link) => {
+  const kind = link?.kind || "link";
+  const value = kind === "text" ? link?.text : link?.url;
+  return `${kind}:${String(value || "").trim().toLowerCase().replace(/\/+$/, "")}`;
+};
 
 // One copy of each link, even if the same link was saved on several days
 // (older data) with different ids.
@@ -28,7 +31,7 @@ export function dedupeLinks(links) {
   const seenUrls = new Set();
   const out = [];
   for (const link of links || []) {
-    if (!link || !String(link.url || "").trim()) continue;
+    if (!link || !String((link.kind === "text" ? link.text : link.url) || "").trim()) continue;
     const urlKey = linkIdentity(link);
     if ((link.id && seenIds.has(link.id)) || seenUrls.has(urlKey)) continue;
     if (link.id) seenIds.add(link.id);
@@ -113,7 +116,8 @@ export function taskResourceGroups(state) {
 const sameLinks = (a, b) =>
   (a || []).length === (b || []).length &&
   (a || []).every((link, i) =>
-    link.id === b[i]?.id && link.url === b[i]?.url && (link.title || "") === (b[i]?.title || ""));
+    link.id === b[i]?.id && link.url === b[i]?.url && (link.title || "") === (b[i]?.title || "") &&
+    (link.kind || "link") === (b[i]?.kind || "link") && (link.text || "") === (b[i]?.text || ""));
 
 // Save the shared link list for a task name: updates the shared store and
 // mirrors the links into every day's copy of that task, keeping each day's

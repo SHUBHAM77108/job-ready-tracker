@@ -41,6 +41,7 @@ export default function Resources({ state, update, flash }) {
   const [conflict, setConflict] = useState(null);    // clash popup
   const [removeTarget, setRemoveTarget] = useState(null);
   const [undoAsk, setUndoAsk] = useState(false);
+  const [undoText, setUndoText] = useState("");
   const [viewTarget, setViewTarget] = useState(null);   // timetable shown in the big table pop-up
   const [resourceTarget, setResourceTarget] = useState(null);   // {day, taskId} whose Resources pop-up is open
   const [addResourceTaskId, setAddResourceTaskId] = useState("");   // today's task picked for a new resource
@@ -158,7 +159,7 @@ export default function Resources({ state, update, flash }) {
       return { ...s, days: res.days, lastImport: null, schedules: (s.schedules || []).filter(x => x.id !== imp.importId && x.id !== imp.timetableId) };
     });
     flash(`Import “${lastImport.name}” undone: ${undoPreview.removed} task${undoPreview.removed === 1 ? "" : "s"} removed${undoPreview.kept ? `, ${undoPreview.kept} started/logged task${undoPreview.kept === 1 ? "" : "s"} kept` : ""}.`);
-    setUndoAsk(false);
+    setUndoAsk(false); setUndoText("");
   };
 
   /* ---------- changing / deleting a timetable ---------- */
@@ -259,13 +260,13 @@ export default function Resources({ state, update, flash }) {
     {lastImport && undoPreview && (undoPreview.removed > 0 || undoPreview.kept > 0) && <section className="panel undo-import-bar">
       <span className="resource-icon"><Undo2 size={18} /></span>
       <div className="undo-import-copy"><strong>Last import: {lastImport.name}</strong><span>{lastImport.taskCount} tasks added · {undoPreview.removed} can still be removed{undoPreview.kept ? ` · ${undoPreview.kept} already started (will stay)` : ""}</span></div>
-      <Button variant="secondary" onClick={() => setUndoAsk(true)} disabled={!undoPreview.removed && !undoPreview.kept}><Undo2 size={14} /> Undo last import</Button>
+      <Button variant="secondary" onClick={() => { setUndoText(""); setUndoAsk(true); }} disabled={!undoPreview.removed && !undoPreview.kept}><Undo2 size={14} /> Undo last import</Button>
     </section>}
 
 
     <section className="panel task-resources-panel">
       <div className="panel-heading">
-        <div><h2>Task resources</h2><p>{totalResources ? `${totalResources} link${totalResources === 1 ? "" : "s"} saved for ${resourceGroups.length} task${resourceGroups.length === 1 ? "" : "s"} — each one shows on that task every day.` : "Video, playlist and website links you save on a task will appear here, grouped by task, and show on that task every day."}</p></div>
+        <div><h2>Task resources</h2><p>{totalResources ? `${totalResources} resource${totalResources === 1 ? "" : "s"} saved for ${resourceGroups.length} task${resourceGroups.length === 1 ? "" : "s"} — each one shows on that task every day.` : "Links, text notes and images you save on a task will appear here, grouped by task, and show on that task every day."}</p></div>
         <span className="resource-icon"><Link2 size={18} /></span>
       </div>
       {todayTasks.length > 0
@@ -287,12 +288,15 @@ export default function Resources({ state, update, flash }) {
               <Button variant="secondary" onClick={() => setResourceTarget({ day: group.exampleDay, taskId: group.exampleTask?.id, name: group.name })}><Plus size={14} /> Add</Button>
             </div>
             <ul className="res-list">{group.links.map(link => {
-              const kind = resourceKind(link.url);
+              const kind = resourceKind(link.url, link);
               return <li className="res-row" key={link.id}>
                 <span className={`res-kind-icon kind-${kind.id}`}><ResourceKindIcon kind={kind.id} /></span>
                 <span className="res-copy">
-                  <a href={link.url} target="_blank" rel="noreferrer">{link.title || link.url} <ExternalLink size={12} /></a>
-                  <small><span className={`res-kind-label kind-${kind.id}`}>{kind.label}</span> · {link.url}</small>
+                  {kind.id === "text"
+                    ? <><strong className="res-text-title">{link.title || "Text note"}</strong><span className="res-text-body">{link.text}</span></>
+                    : <a href={link.url} target="_blank" rel="noreferrer">{link.title || link.url} <ExternalLink size={12} /></a>}
+                  <small><span className={`res-kind-label kind-${kind.id}`}>{kind.label}</span>{kind.id !== "text" && <> · {link.url}</>}</small>
+                  {kind.id === "image" && <a className="res-image-preview" href={link.url} target="_blank" rel="noreferrer"><img src={link.url} alt={link.title || "Resource image"} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.closest(".res-image-preview").style.display = "none"; }} /></a>}
                 </span>
                 <span className="res-row-actions">
                   <button type="button" className="icon-button" aria-label={`Edit ${link.title || "resource"}`} title="Edit" onClick={() => setResourceTarget({ day: group.exampleDay, taskId: group.exampleTask?.id, name: group.name })}><Pencil size={15} /></button>
@@ -355,9 +359,10 @@ export default function Resources({ state, update, flash }) {
       onCancel={() => setFollow(null)}
       onConfirm={(plan) => follow.mode === "edit" ? applyChangeDays(follow.timetable, plan) : runImport(follow, plan)} />}
 
-    {undoAsk && lastImport && undoPreview && <Modal title="Undo last import?" subtitle={`“${lastImport.name}” · ${lastImport.fileName}`} onClose={() => setUndoAsk(false)} size="sm">
+    {undoAsk && lastImport && undoPreview && <Modal title="Undo last import?" subtitle={`“${lastImport.name}” · ${lastImport.fileName}`} onClose={() => { setUndoAsk(false); setUndoText(""); }} size="sm">
       <p>This removes the <b>{undoPreview.removed}</b> task{undoPreview.removed === 1 ? "" : "s"} that this import added, plus its timetable entry.{undoPreview.kept ? ` ${undoPreview.kept} task${undoPreview.kept === 1 ? " was" : "s were"} already started, logged or completed — those stay.` : ""} Tasks you added yourself are never touched.</p>
-      <div className="form-actions"><Button variant="secondary" onClick={() => setUndoAsk(false)}>Cancel</Button><Button onClick={undoLastImport}><Undo2 size={14} /> Remove imported tasks</Button></div>
+      <label className="field-label">Type <b>undo</b> to confirm<input value={undoText} onChange={e => setUndoText(e.target.value)} placeholder="undo" autoFocus autoComplete="off" aria-label="Type undo to confirm" /></label>
+      <div className="form-actions"><Button variant="secondary" onClick={() => { setUndoAsk(false); setUndoText(""); }}>Cancel</Button><Button onClick={undoLastImport} disabled={undoText.trim().toLowerCase() !== "undo"}><Undo2 size={14} /> Remove imported tasks</Button></div>
     </Modal>}
 
     {removeTarget && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setRemoveTarget(null); }}>
