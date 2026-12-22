@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Lock, NotebookPen,
-  FileSpreadsheet, MoreVertical, Paperclip, Pencil, Play, Plus, Repeat, Save, Star, Trash2,
+  FileSpreadsheet, Link2, MoreVertical, Paperclip, Pencil, Play, Plus, Repeat, Save, Star, Trash2,
 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Button from "../components/Button";
@@ -15,6 +15,7 @@ import RoadmapSlotLine from "../components/RoadmapSlotLine";
 import PendingTopicsBanner from "../components/PendingTopicsBanner.jsx";
 import { linkedRoadmapTopics } from "../services/roadmapLinks.jsx";
 import TaskWorkModal from "../components/TaskWorkModal";
+import TaskResourcesModal, { resourceCount } from "../components/TaskResourcesModal.jsx";
 import { workItemCount } from "../services/taskWork";
 import {
   MAX_PLAN_DAYS, changeDuration, clusterTasks, findConflicts, isActive, isDayLocked, overlapKind, overlapText,
@@ -42,6 +43,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const [repeatDelete, setRepeatDelete] = useState(null);   // repeating task the user is deleting
   const [detail, setDetail] = useState(null);
   const [workFor, setWorkFor] = useState(null);   // task whose "Notes & resources" pop-up is open
+  const [resourcesFor, setResourcesFor] = useState(null);   // task whose Resources pop-up is open
   const [conflict, setConflict] = useState(null);   // {destination, hits, task}
   const [pick, setPick] = useState("none");         // which clashing task gets priority
   const [unlockAsk, setUnlockAsk] = useState(null); // {run}
@@ -64,6 +66,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const day = state.days[selectedDay] || { tasks: [], note: "" };
   const tasks = Array.isArray(day.tasks) ? day.tasks : [];
   const workTask = workFor ? tasks.find(t => t.id === workFor) || null : null;
+  const resourcesTask = resourcesFor ? tasks.find(t => t.id === resourcesFor) || null : null;
   const detailTask = detail ? tasks.find(t => t.id === detail) || null : null;
   // Same status engine as the Overview page: in progress / not started / next / upcoming / pending / not completed.
   const clock = useNow();
@@ -130,6 +133,16 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
     flash(`${items.length} repeating task${items.length === 1 ? "" : "s"} deleted. You can undo this action.`);
   };
   const deleteOne = task => { changeTasks(old => old.filter(t => t.id !== task.id)); update(s => ({ ...s, undoItem: { type: "task", day: selectedDay, item: task } })); flash("Task deleted. You can undo this action."); };
+  // Resources button pop-up: saves links straight away, keeping the task's note and images untouched.
+  const saveResourceLinks = (task, links) => {
+    changeTasks(old => old.map(t => {
+      if (t.id !== task.id) return t;
+      const work = { note: t.work?.note || "", images: t.work?.images || [], links, updatedAt: new Date().toISOString() };
+      if (!work.note.trim() && !work.images.length && !links.length) { const { work: _old, ...rest } = t; return rest; }
+      return { ...t, work };
+    }));
+    flash("Resources saved");
+  };
   const saveWork = (task, work) => {
     changeTasks(old => old.map(t => { if (t.id !== task.id) return t; const { work: _old, ...rest } = t; return work ? { ...rest, work } : rest; }));
     setWorkFor(null);
@@ -251,9 +264,10 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
           {!isDone && st !== "progress" && <Button onClick={guard(() => status(task.id, "progress"))}><Play size={13} /> Start</Button>}
           {!isDone && st === "progress" && <Button onClick={guard(() => status(task.id, "completed"))}><Check size={13} /> {src === "roadmap" ? "Learned" : "Done"}</Button>}
           {!isDone && <Button variant="secondary" onClick={guard(() => pauseResume(task))} aria-label={st === "paused" ? "Resume" : "Pause"}>{st === "paused" ? <Play size={13} /> : <Clock3 size={13} />}<span className="hide-sm"> {st === "paused" ? "Resume" : "Pause"}</span></Button>}
+          <Button variant="secondary" className={`resources-btn ${resourceCount(task) ? "has-resources" : ""}`} aria-label={`Resources for ${task.name}`} title="Video, playlist and website links for this task" onClick={() => setResourcesFor(task.id)}><Link2 size={14} /> Resources{resourceCount(task) > 0 ? ` · ${resourceCount(task)}` : ""}</Button>
           <select aria-label={`Change ${task.name} status`} value={selectValue} onChange={e => guard(status)(task.id, e.target.value)}>{STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{v === "upcoming" ? upcomingLabel : l}</option>)}{selectValue === "ready" && <option value="ready">Ready</option>}</select>
           <div className="tmenu-wrap">
-            <Button variant="secondary" className="tmenu-btn" aria-haspopup="menu" aria-expanded={openMenu === task.id} aria-label={`More actions for ${task.name}`} title="More actions" onClick={() => setOpenMenu(openMenu === task.id ? null : task.id)}><MoreVertical size={15} /></Button>
+            <Button variant="secondary" className="tmenu-btn" aria-haspopup="menu" aria-expanded={openMenu === task.id} aria-label={`More actions for ${task.name}`} title="More actions" onClick={() => setOpenMenu(openMenu === task.id ? null : task.id)}><MoreVertical size={22} strokeWidth={2.4} /></Button>
             {openMenu === task.id && <div className="tmenu" role="menu">
               <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); guard(() => setWorkFor(task.id))(); }}><Paperclip size={14} /> Notes, resources & images</button>
               <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setDetail(task.id); }}><NotebookPen size={14} /> Details & work log</button>
@@ -386,6 +400,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
     </Modal>}
 
     {detailTask && <TaskDetail task={detailTask} state={state} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onClose={() => setDetail(null)} onEdit={() => { setAdding(false); setEditing({ ...detailTask }); setDetail(null); }} onWork={guard(() => { setWorkFor(detailTask.id); setDetail(null); })} />}
+    {resourcesTask && <TaskResourcesModal task={resourcesTask} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onSaveLinks={links => saveResourceLinks(resourcesTask, links)} onClose={() => setResourcesFor(null)} />}
     {workTask && <TaskWorkModal task={workTask} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onSave={work => saveWork(workTask, work)} onClose={() => setWorkFor(null)} />}
 
     {conflict && <ConflictDialog
