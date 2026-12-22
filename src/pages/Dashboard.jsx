@@ -167,8 +167,6 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
         : `${upNext.kind === "now" ? "Not started · " : ""}${upNext.task.start}–${upNext.task.end || ""} · ${isSelectedToday ? `${durationLabel(upNext.minutes)} left` : "continues overnight"}${nextTask ? ` · Next: ${nextTask.name} at ${nextTask.start}` : ""}`)
       : `Current local time ${clock24(clock)}${upNext.kind === "none" ? " · Review unfinished tasks in Daily tracker" : ""}`}</span></div>{upNext.task && <button type="button" className="link-button" onClick={open}>Open <ChevronRight size={14} /></button>}</div>}
 
-    <StreakCalendar state={state} setSelectedDay={setSelectedDay} navigate={navigate} />
-
     <div className="dashboard-grid">
       <section className="panel" ref={scheduleRef}>
         <div className="panel-heading"><div><h2>Selected day's schedule</h2><p>{isSelectedToday ? "Today" : `Day ${selectedDay} · ${formatDate(date)}`} · {tasks.length} task{tasks.length === 1 ? "" : "s"}</p></div><button className="link-button" onClick={open}>Open tracker <ChevronRight size={15} /></button></div>
@@ -188,6 +186,7 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
       </section>
 
       <div className="dashboard-side">
+        <StreakCalendar state={state} setSelectedDay={setSelectedDay} navigate={navigate} />
         <PlanGlance fluid state={state} onOpenDay={d => { setSelectedDay(d); navigate("/daily"); }} />
       <section className="panel dashboard-progress-panel">
         <div className="panel-heading"><div><h2>Progress overview</h2><p>Across all saved daily tasks</p></div></div>

@@ -464,3 +464,8 @@
 .streak-compact .streak-cal{margin:0 auto}
 .streak-compact .streak-legend{justify-content:center}
 @media (max-width:640px){.streak-compact{max-width:none;margin:12px 0}.streak-compact .streak-stats{gap:8px}}
+
+/* fix20: streak sits in the right column, above Plan at a glance */
+.dashboard-side .streak-compact{max-width:none;margin:0;width:100%}
+.dashboard-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media (max-width:900px){.dashboard-grid{display:flex;flex-direction:column}.dashboard-side{order:2}}
