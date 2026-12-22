@@ -222,3 +222,120 @@
 .roadmap-switch-item{display:inline-flex;align-items:center;gap:4px}
 .roadmap-add-topic{flex:none}
 @media (max-width:640px){.connect-dropdown-menu{max-height:220px}.topic-tools .topic-search{flex:1 1 100%}}
+
+/* =========================================================
+   Modern UI layer (2026-12-22 fix13)
+   Patterns matched from modern tracker apps (roadmap.sh topic
+   states, Linear/Notion hairline borders + one accent,
+   Todoist-style calm list rows, learning dashboards with
+   labelled progress). Visual only — no behaviour change.
+   Website colours/fonts stay the same (green accent, DM Sans).
+   ========================================================= */
+
+/* ---------- rhythm: 4px spacing, tabular numbers ---------- */
+.page-content{font-variant-numeric:tabular-nums}
+.page-header{margin-bottom:20px}
+.page-header h1{letter-spacing:-.03em}
+.panel{border-radius:16px;padding:22px;box-shadow:0 1px 2px rgba(23,43,37,.04),0 8px 24px -16px rgba(23,43,37,.18)}
+.panel-heading{align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.panel-heading h2{font-size:18px;letter-spacing:-.02em}
+.panel-heading p{font-size:13px;color:var(--muted)}
+
+/* ---------- buttons & inputs: one size, one style ---------- */
+.button{min-height:38px;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:700}
+.button.secondary{border-color:var(--line);background:var(--surface)}
+.button.secondary:hover{border-color:color-mix(in srgb,var(--green) 55%,var(--line));background:var(--green-soft);color:var(--green)}
+.icon-button{width:36px;height:36px;border-radius:10px}
+.page-content input[type="text"],.page-content input[type="search"],.page-content input[type="number"],.page-content input[type="date"],.page-content input[type="time"],.page-content select,.page-content textarea{
+  min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 11px;font-size:13.5px}
+.page-content input:focus,.page-content select:focus,.page-content textarea:focus{
+  outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--ring,var(--green-soft))}
+
+/* ---------- progress: thicker track, labelled numbers ---------- */
+.progress-track{height:10px;border-radius:99px;background:color-mix(in srgb,var(--muted) 22%,var(--surface))}
+.progress-fill{border-radius:99px;background:linear-gradient(90deg,var(--green),var(--green-dark,var(--green)));transition:width .35s var(--ease,ease)}
+.status-pill{font-size:11.5px;padding:5px 10px;border-radius:99px}
+.status-pill.progress{background:var(--green-soft);color:var(--green);font-weight:800}
+
+/* ---------- roadmap header summary as stat tiles ---------- */
+.roadmap-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px;padding:0;border:0;background:none}
+.roadmap-summary>span{display:grid;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}
+.roadmap-summary>span strong{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.roadmap-summary>span:first-child{border-color:color-mix(in srgb,var(--green) 45%,var(--line));background:var(--green-soft)}
+.roadmap-summary>span:first-child strong{color:var(--green)}
+
+/* ---------- roadmap switcher chips ---------- */
+.roadmap-switch-chip{min-height:38px;padding:8px 14px;border-radius:99px;transition:border-color .15s,background .15s,box-shadow .15s}
+.roadmap-switch-chip:hover{border-color:color-mix(in srgb,var(--green) 55%,var(--line))}
+.roadmap-switch-chip.selected{box-shadow:inset 0 0 0 1px var(--green)}
+.roadmap-tools-hint{font-size:12.5px;color:var(--muted);line-height:1.55}
+
+/* ---------- topic search: sticky, calm ---------- */
+.topic-tools{position:sticky;top:72px;z-index:6;padding:10px;margin:4px -10px 12px;border-radius:14px;
+  background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(10px)}
+.topic-search input{min-height:42px;border-radius:12px;background:var(--bg)}
+.topic-search input:focus{background:var(--surface)}
+
+/* ---------- topic list: calm rows, clear states ---------- */
+.roadmap-day-group{padding:16px 0}
+.roadmap-day-group .summary-pair{align-items:center;padding:6px 0 10px;border-bottom:0}
+.roadmap-day-group .summary-pair strong{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;letter-spacing:-.01em}
+.today-pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:99px;background:var(--green);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+:root[data-theme="dark"] .today-pill{color:#07281e}
+.roadmap-day-group.is-today{margin:8px -12px;padding:14px 12px;border:1px solid color-mix(in srgb,var(--green) 45%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--green-soft) 55%,var(--surface))}
+.roadmap-list{display:grid;gap:4px}
+.roadmap-item{display:flex;align-items:center;gap:6px;min-height:54px;padding:10px 12px;margin:0;border:1px solid transparent;border-radius:12px;transition:background .15s,border-color .15s}
+.roadmap-item:hover{background:var(--bg);border-color:var(--line)}
+.roadmap-topic-main{display:flex;align-items:center;gap:11px;cursor:pointer}
+.roadmap-topic-main input[type="checkbox"]{flex:none;width:19px;height:19px;margin:0;accent-color:var(--green);cursor:pointer}
+.topic-number{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--bg);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:800}
+.roadmap-topic-main strong{display:block;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.roadmap-topic-main small{display:block;margin-top:2px;font-size:12.5px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.roadmap-item.is-today{background:var(--surface);border-color:color-mix(in srgb,var(--green) 45%,var(--line));box-shadow:0 4px 16px -10px color-mix(in srgb,var(--green) 55%,transparent)}
+.roadmap-item.is-today .topic-number{background:var(--green);border-color:var(--green);color:#fff}
+.roadmap-item.is-done .roadmap-topic-main strong{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent)}
+.roadmap-item.is-done .roadmap-topic-main small{opacity:.75}
+.roadmap-item.is-done .topic-number{background:var(--green-soft);border-color:color-mix(in srgb,var(--green) 40%,var(--line));color:var(--green)}
+.roadmap-item .icon-button{opacity:.5}
+.roadmap-item:hover .icon-button,.roadmap-item:focus-within .icon-button{opacity:1}
+
+/* ---------- daily tracker cards ---------- */
+.tcard{border-radius:16px;padding:16px;transition:box-shadow .18s,border-color .18s,transform .18s}
+.tcard:hover{transform:translateY(-1px)}
+.tcard-top h3{font-size:15.5px;letter-spacing:-.01em}
+.tcard-time b{font-size:14.5px}
+.tcheck{width:28px;height:28px}
+.tcheck:hover{box-shadow:0 0 0 4px var(--green-soft)}
+.tcard-actions .button{min-height:34px;border-radius:9px}
+.slot-topic{border-radius:12px;padding:10px 12px}
+.day-strip{gap:8px}
+.strip-day{border-radius:14px;min-height:64px;justify-content:center}
+.strip-day.is-today{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 60%,var(--line))}
+
+/* ---------- dashboard ---------- */
+.stat-card{border-radius:16px;padding:18px 16px}
+.stat-copy strong{font-size:26px;letter-spacing:-.03em}
+.stat-copy span{font-size:12.5px;font-weight:600}
+.tl-card{border-radius:14px;padding:11px 13px}
+.big-progress strong{font-variant-numeric:tabular-nums}
+.empty-state{padding:36px 20px;text-align:center}
+.empty-icon{margin:0 auto 10px}
+
+/* ---------- mobile: same look, thumb-friendly ---------- */
+@media(max-width:700px){
+  .page-content .panel{padding:16px;border-radius:14px}
+  .page-content .button{min-height:40px}
+  .page-content .roadmap-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .page-content .roadmap-summary>span{padding:10px 11px;font-size:12.5px}
+  .page-content .topic-tools{top:64px;margin:4px -6px 10px;padding:8px}
+  .page-content .roadmap-day-group.is-today{margin:8px -6px;padding:12px 8px}
+  .page-content .roadmap-item{min-height:56px;padding:11px 10px;border-color:var(--line);background:var(--bg)}
+  .page-content .roadmap-item.is-today{background:var(--surface)}
+  .page-content .roadmap-item .icon-button{opacity:1;width:38px;height:38px}
+  .page-content .tcard{padding:14px 12px}
+  .page-content .stat-card{padding:14px 12px}
+  .page-content .stat-copy strong{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){
+  .tcard:hover,.roadmap-item,.progress-fill{transition:none;transform:none}
+}
