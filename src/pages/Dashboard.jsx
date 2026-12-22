@@ -8,6 +8,7 @@ import { realLogs } from "../components/TaskDetail";
 import { MAX_PLAN_DAYS, changeDuration, isActive, isDayLocked, priorityOf, setTopicCompleted } from "../services/scheduling";
 import RoadmapSlotLine from "../components/RoadmapSlotLine";
 import PendingTopicsBanner from "../components/PendingTopicsBanner.jsx";
+import StreakCalendar from "../components/StreakCalendar.jsx";
 import { linkedRoadmapTopics } from "../services/roadmapLinks.jsx";
 import { hasWork } from "../services/taskWork";
 import { STATE_LABEL, groupOverlaps, minutesOnSelectedDate, resolveTaskStates, scheduleGap, scheduleRange } from "../services/dashboardSchedule";
@@ -165,6 +166,8 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
         ? `${upNext.task.start}${upNext.task.end ? `–${upNext.task.end}` : ""} · starts in ${durationLabel(upNext.minutes)}`
         : `${upNext.kind === "now" ? "Not started · " : ""}${upNext.task.start}–${upNext.task.end || ""} · ${isSelectedToday ? `${durationLabel(upNext.minutes)} left` : "continues overnight"}${nextTask ? ` · Next: ${nextTask.name} at ${nextTask.start}` : ""}`)
       : `Current local time ${clock24(clock)}${upNext.kind === "none" ? " · Review unfinished tasks in Daily tracker" : ""}`}</span></div>{upNext.task && <button type="button" className="link-button" onClick={open}>Open <ChevronRight size={14} /></button>}</div>}
+
+    <StreakCalendar state={state} setSelectedDay={setSelectedDay} navigate={navigate} />
 
     <div className="dashboard-grid">
       <section className="panel" ref={scheduleRef}>

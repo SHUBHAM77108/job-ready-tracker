@@ -13,6 +13,7 @@ import Sidebar from "./components/Sidebar";
 import BottomNav from "./components/BottomNav";
 import SplashScreen from "./components/SplashScreen";
 import { useReminders } from "./hooks/useReminders";
+import { useDailyExtras } from "./services/dailyExtras.jsx";
 import ProfileMenu from "./components/ProfileMenu";
 import Button from "./components/Button";
 import AuthPage from "./pages/AuthPage";
@@ -38,6 +39,7 @@ export default function App() {
  const effectiveUser=user||demoUser;
  const {state,update,loading:stateLoading,syncError}=useTracker(effectiveUser);
  useReminders(state,!!effectiveUser&&!stateLoading);
+ useDailyExtras(state,!!effectiveUser&&!stateLoading);
  // Splash lifecycle: visible from the first paint until auth state is known (and, when signed in, the tracker data has loaded).
  // SPLASH_MIN_MS only stops a sub-second flash; the real signal is `appReady`. It plays on start-up / full reload (and while
  // data loads after a sign-in), never on route changes.
