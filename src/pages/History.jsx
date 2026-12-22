@@ -4,6 +4,7 @@ import PageHeader from "../components/PageHeader";
 import Button from "../components/Button";
 import ProgressBar from "../components/ProgressBar";
 import { realLogs } from "../components/TaskDetail";
+import { hasWork } from "../services/taskWork";
 import { isActive } from "../services/scheduling";
 import { unfinishedCounts } from "../services/dashboardSchedule";
 import { useNow } from "../hooks/useNow";
@@ -26,7 +27,7 @@ export default function History({ state, setSelectedDay, navigate }) {
   const entries = useMemo(() => Object.entries(state.days).map(([d, v]) => {
     const day = Number(d), tasks = (v?.tasks || []).filter(isActive);
     return { day, tasks, total: tasks.length, done: tasks.filter(t => t.status === "completed").length, ...unfinishedCounts(tasks, dayDate(startDate, day), todayDate, nowMin),
-      logs: tasks.reduce((n, t) => n + realLogs(t).length, 0), note: (v?.note || "").trim(), leetcode: Number(v?.leetcode) || 0 };
+      logs: tasks.reduce((n, t) => n + realLogs(t).length + (hasWork(t) ? 1 : 0), 0), note: (v?.note || "").trim(), leetcode: Number(v?.leetcode) || 0 };
   }).filter(e => e.day >= 1 && e.day <= duration && (upcoming || e.day <= today) && (e.total || e.note || e.leetcode)), [state.days, duration, today, upcoming, startDate, todayDate, nowMin]);
 
   const visible = useMemo(() => {

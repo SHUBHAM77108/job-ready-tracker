@@ -7,6 +7,7 @@ import PlanGlance from "../components/PlanGlance";
 import { realLogs } from "../components/TaskDetail";
 import { MAX_PLAN_DAYS, changeDuration, isActive, isDayLocked, isRoadmapSlot, priorityOf, setTopicCompleted, topicsOnDay } from "../services/scheduling";
 import RoadmapSlotLine from "../components/RoadmapSlotLine";
+import { hasWork } from "../services/taskWork";
 import { STATE_LABEL, groupOverlaps, minutesOnSelectedDate, resolveTaskStates, scheduleGap, scheduleRange } from "../services/dashboardSchedule";
 import { useNow } from "../hooks/useNow";
 import { formatDate, pct, roadmapDayForDate, dayDate, localDateString } from "../utils/dates";
@@ -91,7 +92,7 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
         : state === "pending" ? (isSelectedToday ? "Time is over" : "Kept pending")
           : state === "missed" ? "Not done"
             : state === "paused" ? "Paused" : planned;
-    const logs = realLogs(t), src = sourceOf(t), pr = priorityOf(t);
+    const logs = realLogs(t), logCount = logs.length + (hasWork(t) ? 1 : 0), src = sourceOf(t), pr = priorityOf(t);
     const canAct = isActive(t) && !locked && state !== "completed" && state !== "skipped";
     const canStart = canAct && state === "now";
     const canComplete = canAct && ["now", "progress", "pending", "missed", "paused"].includes(state);
@@ -111,7 +112,7 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
         {isRoadmapSlot(t) && <RoadmapSlotLine topics={slotTopics} onAdd={() => navigate("/roadmap")} />}
         <span className="tl-foot">
           <span className={`tl-pill st-${state}`}>{state === "completed" && <Check size={11} />}{STATE_LABEL[state]}</span>
-          <span className={`tl-timing ${conflict ? "conflict" : ""}`}>{conflict && <TriangleAlert size={12} />}{conflict ? "Overlaps another task" : timing}{logs.length > 0 && <span className="tl-logs"><NotebookPen size={11} /> {logs.length}</span>}</span>
+          <span className={`tl-timing ${conflict ? "conflict" : ""}`}>{conflict && <TriangleAlert size={12} />}{conflict ? "Overlaps another task" : timing}{logCount > 0 && <span className="tl-logs"><NotebookPen size={11} /> {logCount}</span>}</span>
           {(canStart || canComplete) && <span className="tl-actions">
             {canStart && <button type="button" className="tl-act start" title="Start" aria-label={`Start ${t.name}`} onClick={e => { e.stopPropagation(); startTask(t); }}><Play size={13} /></button>}
             {canComplete && <button type="button" className="tl-act done" title="Mark complete" aria-label={`Mark ${t.name} complete`} onClick={e => { e.stopPropagation(); markComplete(t); }}><Check size={14} /></button>}

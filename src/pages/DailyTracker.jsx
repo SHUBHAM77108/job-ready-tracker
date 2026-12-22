@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Lock, NotebookPen,
-  FileSpreadsheet, Pencil, Play, Plus, Repeat, Save, Star, Trash2,
+  FileSpreadsheet, Paperclip, Pencil, Play, Plus, Repeat, Save, Star, Trash2,
 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Button from "../components/Button";
@@ -12,6 +12,8 @@ import WhenPicker, { whenInfo } from "../components/WhenPicker";
 import TaskDetail, { realLogs } from "../components/TaskDetail";
 import StickyNotes from "../components/StickyNotes";
 import RoadmapSlotLine from "../components/RoadmapSlotLine";
+import TaskWorkModal from "../components/TaskWorkModal";
+import { workItemCount } from "../services/taskWork";
 import {
   MAX_PLAN_DAYS, changeDuration, clusterTasks, findConflicts, isActive, isDayLocked, overlapKind, overlapText,
   isRoadmapSlot, priorityOf, setTopicCompleted, timeLabel, topicsOnDay,
@@ -37,6 +39,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const [targetDate, setTargetDate] = useState(() => dayDate(state.settings.startDate, selectedDay));
   const [repeatDelete, setRepeatDelete] = useState(null);   // repeating task the user is deleting
   const [detail, setDetail] = useState(null);
+  const [workFor, setWorkFor] = useState(null);   // task whose "Notes & resources" pop-up is open
   const [conflict, setConflict] = useState(null);   // {destination, hits, task}
   const [pick, setPick] = useState("none");         // which clashing task gets priority
   const [unlockAsk, setUnlockAsk] = useState(null); // {run}
@@ -49,6 +52,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const date = dayDate(startDate, selectedDay);
   const day = state.days[selectedDay] || { tasks: [], note: "" };
   const tasks = Array.isArray(day.tasks) ? day.tasks : [];
+  const workTask = workFor ? tasks.find(t => t.id === workFor) || null : null;
   const detailTask = detail ? tasks.find(t => t.id === detail) || null : null;
   // Same status engine as the Overview page: in progress / not started / next / upcoming / pending / not completed.
   const clock = useNow();
@@ -116,7 +120,11 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
     flash(`${items.length} repeating task${items.length === 1 ? "" : "s"} deleted. You can undo this action.`);
   };
   const deleteOne = task => { changeTasks(old => old.filter(t => t.id !== task.id)); update(s => ({ ...s, undoItem: { type: "task", day: selectedDay, item: task } })); flash("Task deleted. You can undo this action."); };
-  const addWorkLog = task => { const log = { id: makeId(), note: "", url: "", minutes: 0, createdAt: new Date().toISOString() }; setAdding(false); setEditing({ ...task, workLogs: [...(task.workLogs || []), log] }); };
+  const saveWork = (task, work) => {
+    changeTasks(old => old.map(t => { if (t.id !== task.id) return t; const { work: _old, ...rest } = t; return work ? { ...rest, work } : rest; }));
+    setWorkFor(null);
+    flash(work ? "Notes & resources saved" : "Notes cleared");
+  };
   // Only tasks whose time is over (or any unfinished task on a finished day) can be marked pending; running and future tasks are left alone.
   const overdueIds = tasks.filter(t => t.status !== "completed" && t.status !== "pending" && ["pending", "missed"].includes(viewOf(t))).map(t => t.id);
   const markRemainingPending = () => {
@@ -223,6 +231,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
             {pr === "high" && <span className="src-badge priority"><Star size={11} /> Priority</span>}
             {pr === "low" && <span className="src-badge low">Low priority</span>}
             {task.flexible && <span className="src-badge low">Flexible</span>}
+            {workItemCount(task) > 0 && <span className="log-chip work-chip"><Paperclip size={12} /> {workItemCount(task)} item{workItemCount(task) === 1 ? "" : "s"}</span>}
             {logs.length > 0 && <span className="log-chip"><NotebookPen size={12} /> {logs.length} log{logs.length === 1 ? "" : "s"}{minutes > 0 ? ` · ${minutes} min` : ""}</span>}
           </div>
           {task.description && <p>{task.description}</p>}
@@ -232,7 +241,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
           {!isDone && st !== "progress" && <Button onClick={guard(() => status(task.id, "progress"))}><Play size={13} /> Start</Button>}
           {!isDone && st === "progress" && <Button onClick={guard(() => status(task.id, "completed"))}><Check size={13} /> {src === "roadmap" ? "Learned" : "Done"}</Button>}
           {!isDone && <Button variant="secondary" onClick={guard(() => pauseResume(task))} aria-label={st === "paused" ? "Resume" : "Pause"}>{st === "paused" ? <Play size={13} /> : <Clock3 size={13} />}<span className="hide-sm"> {st === "paused" ? "Resume" : "Pause"}</span></Button>}
-          <Button variant="secondary" onClick={guard(() => addWorkLog(task))} aria-label="Log work"><Plus size={13} /><span className="hide-sm"> Log</span></Button>
+          <Button variant="secondary" onClick={guard(() => setWorkFor(task.id))} aria-label="Add notes, resources and images" title="Notes, resources & images"><Paperclip size={13} /><span className="hide-sm"> Notes</span></Button>
           <Button variant="secondary" onClick={() => { setAdding(false); setEditing({ ...task }); }} aria-label="Edit task"><Pencil size={13} /></Button>
           <Button variant="secondary" aria-label="Delete task" title="Delete task" onClick={() => deleteTask(task)}><Trash2 size={13} /></Button>
           <select aria-label={`Change ${task.name} status`} value={selectValue} onChange={e => guard(status)(task.id, e.target.value)}>{STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{v === "upcoming" ? upcomingLabel : l}</option>)}{selectValue === "ready" && <option value="ready">Ready</option>}</select>
@@ -359,7 +368,8 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
       </div>
     </Modal>}
 
-    {detailTask && <TaskDetail task={detailTask} state={state} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onClose={() => setDetail(null)} onEdit={() => { setAdding(false); setEditing({ ...detailTask }); setDetail(null); }} onLogWork={guard(() => { addWorkLog(detailTask); setDetail(null); })} />}
+    {detailTask && <TaskDetail task={detailTask} state={state} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onClose={() => setDetail(null)} onEdit={() => { setAdding(false); setEditing({ ...detailTask }); setDetail(null); }} onWork={guard(() => { setWorkFor(detailTask.id); setDetail(null); })} />}
+    {workTask && <TaskWorkModal task={workTask} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onSave={work => saveWork(workTask, work)} onClose={() => setWorkFor(null)} />}
 
     {conflict && <ConflictDialog
       title="Another task is already scheduled at this time"

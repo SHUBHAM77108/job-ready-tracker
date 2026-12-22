@@ -49,6 +49,7 @@ export function migrateState(input) {
   delete state.settings.customTasks;
   delete state.settings.customTopics;
   state.projects = Array.isArray(state.projects) ? state.projects : [];
+  state.specialNotes = Array.isArray(state.specialNotes) ? state.specialNotes : [];
   state.applications = Array.isArray(state.applications) ? state.applications : [];
   state.schedules = Array.isArray(state.schedules) ? state.schedules : [];
   state.unlockedDays = Array.isArray(state.unlockedDays) ? state.unlockedDays : [];
@@ -93,7 +94,7 @@ export function parseBackup(text) {
   const known = ["days", "roadmap", "roadmaps", "projects", "applications", "settings", "schedules"];
   if (!known.some((key) => key in raw)) throw new Error("This does not look like a Job-Ready Tracker backup (no tracker data found).");
   for (const key of ["days", "settings"]) if (key in raw && (raw[key] === null || typeof raw[key] !== "object" || Array.isArray(raw[key]))) throw new Error(`The backup is damaged: “${key}” has the wrong shape.`);
-  for (const key of ["roadmap", "roadmaps", "projects", "applications", "schedules"]) if (key in raw && !Array.isArray(raw[key])) throw new Error(`The backup is damaged: “${key}” should be a list.`);
+  for (const key of ["roadmap", "roadmaps", "projects", "applications", "schedules", "specialNotes"]) if (key in raw && !Array.isArray(raw[key])) throw new Error(`The backup is damaged: “${key}” should be a list.`);
   const state = migrateState(raw);
   delete state.undoItem; // transient
   return { state, summary: summarizeState(state) };

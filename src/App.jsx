@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Bell, BellOff, Menu } from "lucide-react";
+import { Bell, BellOff, BookMarked, Menu } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, firebaseEnabled } from "./firebase";
 import { logout } from "./services/authService";
 import { remindersActive } from "./services/reminders";
+import SpecialNotes from "./components/SpecialNotes";
 import { retargetTopicTasks } from "./services/scheduling";
 import { useAuth } from "./hooks/useAuth";
 import { useTracker } from "./hooks/useTracker";
@@ -50,6 +51,7 @@ export default function App() {
  const withSplash=node=><>{node}{splashVisible&&<SplashScreen leaving={splashReady} label={authLoading?"Starting up…":"Loading your workspace…"}/>}</>;
  const [selectedDay,setSelectedDay]=useState(1);
  const [mobileOpen,setMobileOpen]=useState(false);
+ const [notesOpen,setNotesOpen]=useState(false);
  const [todayKey,setTodayKey]=useState(()=>localDateString());
  useEffect(()=>{const tick=()=>{const k=localDateString();setTodayKey(prev=>prev===k?prev:k);};const id=window.setInterval(tick,30000);document.addEventListener("visibilitychange",tick);return()=>{window.clearInterval(id);document.removeEventListener("visibilitychange",tick);};},[]);
  const search=""; // the top search box was removed; pages that accept a search filter simply get an empty one
@@ -78,7 +80,8 @@ export default function App() {
  const bellOn=remindersActive(state.settings);
  return withSplash(<div className="app-shell">
  <Sidebar mobileOpen={mobileOpen} onNavigate={()=>setMobileOpen(false)} roadmapCount={state.roadmap.length} projectCount={state.projects.length}/>
- <main className="main-area"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumbs">Workspace <span>›</span> <strong>{routeTitle}</strong></div></div><div className="topbar-actions"><button className={`icon-button bell-button ${bellOn?"is-on":"is-off"}`} title={bellOn?"Reminders are on":"Reminders are off — open settings"} aria-label={bellOn?"Reminders are on. Open reminder settings":"Reminders are off. Open reminder settings"} onClick={()=>navigate("/settings")}>{bellOn?<Bell size={18}/>:<BellOff size={18}/>}</button><ProfileMenu user={effectiveUser} onLogout={signOut}/></div></header>
+ <main className="main-area"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumbs">Workspace <span>›</span> <strong>{routeTitle}</strong></div></div><div className="topbar-actions"><button className="icon-button special-notes-button" title="Special notes" aria-label={`Special notes${(state.specialNotes||[]).length?`, ${(state.specialNotes||[]).length} saved`:""}`} onClick={()=>setNotesOpen(true)}><BookMarked size={18}/>{(state.specialNotes||[]).length>0&&<span className="sn-count">{(state.specialNotes||[]).length}</span>}</button><button className={`icon-button bell-button ${bellOn?"is-on":"is-off"}`} title={bellOn?"Reminders are on":"Reminders are off — open settings"} aria-label={bellOn?"Reminders are on. Open reminder settings":"Reminders are off. Open reminder settings"} onClick={()=>navigate("/settings")}>{bellOn?<Bell size={18}/>:<BellOff size={18}/>}</button><ProfileMenu user={effectiveUser} onLogout={signOut}/></div></header>
+ {notesOpen&&<SpecialNotes state={state} update={update} flash={flash} onClose={()=>setNotesOpen(false)}/>}
  <div className="page-content">{syncError&&<div className="sync-warning">{syncError}</div>}{toast&&<div className="toast"><span>{toast.message}</span>{state.undoItem&&<button onClick={undo}>Undo</button>}<button aria-label="Dismiss" onClick={()=>setToast(null)}>×</button></div>}{state.undoItem&&!toast&&<div className="toast"><span>Item removed.</span><button onClick={undo}>Undo</button><button aria-label="Dismiss" onClick={()=>update(s=>({...s,undoItem:null}))}>×</button></div>}
  <Routes>
  <Route path="/" element={<Dashboard state={state} update={update} flash={flash} selectedDay={selectedDay} setSelectedDay={setSelectedDay} navigate={navigate}/>}/>

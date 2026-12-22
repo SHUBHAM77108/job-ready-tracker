@@ -1,5 +1,6 @@
 // Pure scheduling helpers (no React, no storage). Everything here takes plain data and returns new data,
 // so it is easy to reason about and to test.
+import { hasWork } from "./taskWork";
 import { makeId } from "../utils/dates";
 
 export const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -94,7 +95,7 @@ export const ruleOccurs = (rule, day, startDate) => {
 
 const hasContent = (log) => !!(log?.note?.trim() || log?.url?.trim() || Number(log?.minutes) > 0);
 export const isUnstarted = (task) =>
-  (!task.status || ["upcoming", "ready", "pending", "missed"].includes(task.status)) && !(task.workLogs || []).some(hasContent);
+  (!task.status || ["upcoming", "ready", "pending", "missed"].includes(task.status)) && !(task.workLogs || []).some(hasContent) && !hasWork(task);
 
 /* ---------- recurring rules (existing feature) ---------- */
 export function applyRule(days, rule, startDate) {

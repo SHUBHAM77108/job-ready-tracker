@@ -49,6 +49,7 @@ export const initialState = () => ({
   days: {},
   projects: [],
   applications: [],
+  specialNotes: [],
   schedules: [],
   unlockedDays: [],
   selectedScheduleId: null
