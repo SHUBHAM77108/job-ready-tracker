@@ -9,6 +9,7 @@ import TimetableViewModal from "../components/TimetableViewModal";
 import { saveTimetableTable } from "../services/timetableSync.jsx";
 import { dayDate, formatDate, roadmapDayForDate } from "../utils/dates";
 import TaskResourcesModal, { ResourceKindIcon, resourceKind } from "../components/TaskResourcesModal.jsx";
+import { SingleSelectMenu } from "../components/SelectMenu.jsx";
 import { sharedLinksForTask, taskResourceGroups, withTaskResourceLinks } from "../services/taskResources.jsx";
 import { ALL_WEEKDAYS, WEEKDAY_NAMES, removeTimetableTasks, timetableDays, undoImportTasks } from "../services/scheduling";
 
@@ -152,20 +153,24 @@ export default function Resources({ state, update, flash, selectedDay = 1 }) {
       </div>
       {todayTasks.length > 0
         ? <div className="res-add-bar">
-            <label>Add a resource to
-              <select value={addResourceTaskId || todayTasks[0].id} onChange={e => setAddResourceTaskId(e.target.value)} aria-label="Choose today's task for a new resource">
-                {todayTasks.map(t => <option key={t.id} value={t.id}>{t.name}{t.start ? ` · ${t.start}` : ""}</option>)}
-              </select>
-            </label>
-            <Button onClick={() => { const t = todayTasks.find(x => x.id === (addResourceTaskId || todayTasks[0].id)) || todayTasks[0]; setResourceTarget({ day: todayDay, taskId: t.id, name: t.name }); }}><Plus size={14} /> Add resource</Button>
+            <div className="res-add-select">
+              <SingleSelectMenu
+                label="Add a resource to"
+                value={addResourceTaskId || todayTasks[0].id}
+                onChange={setAddResourceTaskId}
+                options={todayTasks.map(t => ({ value: t.id, label: t.name, hint: t.start ? `${t.start}${t.end ? ` – ${t.end}` : ""} · shown on this task every day` : "Shown on this task every day" }))}
+              />
+            </div>
+            <Button onClick={() => { const t = todayTasks.find(x => x.id === (addResourceTaskId || todayTasks[0].id)) || todayTasks[0]; setResourceTarget({ day: todayDay, taskId: t.id, name: t.name }); }}><Plus size={15} /> Add resource</Button>
           </div>
         : <p className="muted-text">Add a task in the Daily tracker first, then its resources can be saved here.</p>}
       {resourceGroups.length === 0
         ? <div className="empty-state small compact-empty"><h3>No task resources yet</h3><p>Use the Resources button on any task in the Daily tracker, or add one above.</p></div>
         : <div className="res-groups">{resourceGroups.map(group => <article className="res-group" key={group.key}>
             <div className="res-group-head">
+              <span className="res-group-avatar" aria-hidden="true">{(group.name || "?").trim().charAt(0).toUpperCase()}</span>
               <div><strong title={group.name}>{group.name}</strong><small>Shown on this task every day{group.days.length ? ` · ${group.days.length} day${group.days.length === 1 ? "" : "s"}` : ""}{group.exampleTask?.start ? ` · ${group.exampleTask.start}${group.exampleTask.end ? `–${group.exampleTask.end}` : ""}` : ""}</small></div>
-              <span className="res-count-chip">{group.links.length}</span>
+              <span className="res-count-chip">{group.links.length} resource{group.links.length === 1 ? "" : "s"}</span>
               <Button variant="secondary" onClick={() => setResourceTarget({ day: group.exampleDay, taskId: group.exampleTask?.id, name: group.name })}><Plus size={14} /> Add</Button>
             </div>
             <ul className="res-list">{group.links.map(link => {

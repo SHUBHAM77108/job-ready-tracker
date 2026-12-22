@@ -93,8 +93,13 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
           <label className="field-label tt-name-field">Timetable name
             <input value={name} title={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Daily study timetable" />
           </label>
-          <label className="button secondary tt-upload-btn">
-            <Upload size={15} /> {existing ? "Load new CSV / Excel file" : "Upload CSV / Excel file"}
+          <label className="tt-upload-zone">
+            <span className="tt-upload-icon"><Upload size={22} /></span>
+            <span className="tt-upload-copy">
+              <strong>{existing ? "Load new CSV / Excel file" : "Upload CSV / Excel file"}</strong>
+              <small>{loadedFile ? `Loaded: ${loadedFile} — tap to choose a different file` : "Tap to choose a file — it fills the table below for checking first"}</small>
+            </span>
+            <span className="tt-upload-cta">Choose file</span>
             <input type="file" accept=".csv,.txt,.xlsx,.xls" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) loadFile(f); e.target.value = ""; }} />
           </label>
         </div>

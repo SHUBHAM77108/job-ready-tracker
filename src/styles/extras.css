@@ -682,3 +682,39 @@ button.topic-toggle:focus-visible{outline:2px solid var(--green);outline-offset:
   .weekday-row-label{grid-column:1/-1}
   .tt-editor-days .weekday-chip{font-size:12px;padding:0 2px}
 }
+
+/* fix29: Task resources polish, proper task select, clear CSV upload zone */
+.task-resources-panel{display:grid;gap:14px}
+.task-resources-panel .panel-heading{margin:0}
+.res-add-bar{align-items:end;gap:12px;margin:0;padding:14px;border:1.5px dashed color-mix(in srgb,var(--green) 42%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--green) 6%,transparent)}
+.res-add-select{flex:1 1 320px;min-width:min(320px,100%)}
+.res-add-select .select-menu{gap:6px}
+.res-add-select .when-label{font-size:13px;font-weight:700;color:var(--ink)}
+.res-add-select .select-menu-button{min-height:46px;border-radius:12px;background:var(--bg);font-weight:600}
+.res-add-bar>.button{min-height:46px;padding:0 20px;border-radius:12px;font-weight:800;display:inline-flex;align-items:center;gap:7px}
+.res-groups{grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));align-items:start}
+.res-group{padding:16px;border-radius:16px;transition:border-color .15s,box-shadow .15s}
+.res-group:hover{border-color:color-mix(in srgb,var(--green) 40%,var(--line));box-shadow:0 6px 18px rgba(0,0,0,.10)}
+.res-group-head{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.res-group-avatar{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:var(--green-soft);color:var(--green);font-size:17px;font-weight:800}
+.res-count-chip{min-width:0;height:26px;padding:0 10px;white-space:nowrap}
+.res-group-head .button{min-height:40px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.res-row-actions .icon-button{display:inline-flex;align-items:center;justify-content:center}
+.res-row-actions .icon-button:hover{border-color:var(--green);color:var(--green);background:var(--green-soft)}
+.res-row-actions .icon-button.danger:hover{border-color:#dc2626;color:#dc2626;background:rgba(220,38,38,.08)}
+.tt-editor-top{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.tt-name-field{flex:none}
+.tt-upload-zone{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;padding:16px 18px;border:1.5px dashed color-mix(in srgb,var(--green) 55%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--green) 7%,transparent);cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.tt-upload-zone:hover{border-color:var(--green);background:var(--green-soft)}
+.tt-upload-zone:focus-within{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.tt-upload-icon{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:var(--green);color:#06281b;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.tt-upload-copy{flex:1;min-width:0;display:grid;gap:2px}
+.tt-upload-copy strong{font-size:16px;font-weight:800;color:var(--ink)}
+.tt-upload-copy small{font-size:13px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.tt-upload-cta{flex:none;min-height:44px;padding:0 18px;display:inline-flex;align-items:center;border-radius:12px;background:var(--green);color:#06281b;font-size:14px;font-weight:800}
+@media(max-width:640px){
+  .res-add-bar>.button{flex:1 1 100%;justify-content:center}
+  .res-group-head{flex-wrap:wrap}
+  .tt-upload-zone{flex-wrap:wrap;padding:14px}
+  .tt-upload-cta{flex:1 1 100%;justify-content:center}
+}
