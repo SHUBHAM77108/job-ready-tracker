@@ -47,7 +47,8 @@ function dropSlotDuplicates(days, onlyIds = null, anyTime = false, connectedName
     if (!slotRange) continue;
     const list = value?.tasks || [];
     const kept = list.filter((t) => {
-      if (!t.topicId || (onlyIds && !onlyIds.has(t.id))) return true;
+      const standalone = !!t.topicId || t.source === "roadmap" || /^\s*(today'?s\s+)?roadmap\s+topic\s*[:\-]/i.test(t.name || "");
+      if (!standalone || t.scheduleId || (onlyIds && !onlyIds.has(t.id))) return true;
       const range = taskRange(t);
       const dup = anyTime || (range && range[0] < slotRange[1] && slotRange[0] < range[1]);
       if (dup) dropped++;
@@ -71,24 +72,19 @@ export function placeNewTopics({ topics, days, duration, roadmapId = null, minut
     if (!(d >= 1)) return topic;
     const nd = nextStudyDay(startDate, d, skipWeekdays);
     if (nd !== d) placedDay[topic.id] = nd;
-    // Timed topic landing inside the day's Concept study slot: drop its time so the
-    // base logic shows it in the slot instead of creating a duplicate task.
+    // A connected slot task is present that day and already shows the topic
+    // inside its card: drop the topic's own time so no standalone duplicate
+    // task is created, whatever time the topic had.
     const slot = slotOn(days, nd, connectedNames);
-    const start = toMin(topic.start);
-    if (slot && start !== null) {
-      const slotRange = taskRange(slot);
-      let end = toMin(topic.end);
-      if (end === null || end <= start) end = start + minutes;
-      if (slotRange && start < slotRange[1] && slotRange[0] < end) {
-        return { ...topic, day: nd, start: "", end: "" };
-      }
+    if (slot && toMin(topic.start) !== null) {
+      return { ...topic, day: nd, start: "", end: "" };
     }
     return nd === d ? topic : { ...topic, day: nd };
   });
   const before = taskIds(days);
   const res = basePlaceNewTopics({ topics: adjusted, days, duration, roadmapId, minutes });
   const createdIds = new Set([...taskIds(res.days)].filter((id) => !before.has(id)));
-  const cleaned = dropSlotDuplicates(res.days, createdIds, false, connectedNames);
+  const cleaned = dropSlotDuplicates(res.days, createdIds, true, connectedNames);
   return {
     ...res,
     days: cleaned.days,
@@ -137,7 +133,7 @@ export function scheduleTopics({ topics, days, duration, startDay = 1, perDay = 
 
 export function retargetTopicTasks(days, assign, connectedNames = []) {
   const moved = baseRetargetTopicTasks(days, assign);
-  return dropSlotDuplicates(moved, null, false, connectedNames).days;
+  return dropSlotDuplicates(moved, null, true, connectedNames).days;
 }
 
 export function spreadTopicsAcrossDays(topics, { startDay = 1, perDay = 1, duration, skipWeekdays = [], startDate = null }) {

@@ -130,3 +130,92 @@ export function linkedRoadmapTopics(state, day, task, dayTasks) {
   }
   return entries;
 }
+
+/* ---------- cleanup: standalone roadmap-topic tasks that duplicate a connected slot ----------
+   Older date edits/imports created a separate daily task for a topic (e.g.
+   "Today's roadmap topic: Variables, data types, operators", 09:00-11:40)
+   even though the connected "Concept study" task already shows that topic
+   inside its card. That made 10 tasks instead of 9 and a schedule-conflict
+   banner. This removes those standalone duplicates on every day (past and
+   future) whenever a connected slot task is present that day showing the
+   topic. Timetable/manual tasks are never touched, topic completion is
+   preserved (a completed standalone task marks its topic completed), and
+   any work logs on the duplicate are moved onto the slot task.
+   If a roadmap is NOT connected to any task present that day, its standalone
+   tasks are left alone so the topic still shows somewhere. */
+const STANDALONE_NAME = /^\s*(today'?s\s+)?roadmap\s+topic\s*[:\-]/i;
+const hasLogContent = (log) => !!(log?.note?.trim() || log?.url?.trim() || Number(log?.minutes) > 0);
+
+export function cleanStandaloneRoadmapTasks(state) {
+  if (!state || !state.days) return state;
+  const roadmaps = allRoadmapsOf(state);
+  if (!roadmaps.length) return state;
+  // topicId -> { roadmap, topic }
+  const topicOwner = new Map();
+  roadmaps.forEach((roadmap) => (roadmap.topics || []).forEach((topic) => topicOwner.set(topic.id, { roadmap, topic })));
+
+  let changed = false;
+  const completedTopicIds = new Set();
+  const nextDays = { ...state.days };
+
+  for (const [dayKey, value] of Object.entries(state.days)) {
+    const day = Number(dayKey);
+    const list = value?.tasks || [];
+    if (!list.length) continue;
+    // Connected slot tasks present this day, per roadmap.
+    const slotByRoadmap = new Map();
+    for (const roadmap of roadmaps) {
+      const slot = list.find((t) => isActive(t) && isTaskConnectedToRoadmap(t, roadmap));
+      if (slot) slotByRoadmap.set(roadmap.id, slot);
+    }
+    if (!slotByRoadmap.size) continue;
+
+    const removed = [];
+    const kept = list.filter((task) => {
+      const standalone = !!task.topicId || task.source === "roadmap" || STANDALONE_NAME.test(task.name || "");
+      if (!standalone || task.scheduleId) return true;
+      const owner = task.topicId ? topicOwner.get(task.topicId) : null;
+      let roadmap = owner?.roadmap || null;
+      if (!roadmap && task.roadmapId) roadmap = roadmaps.find((r) => r.id === task.roadmapId) || null;
+      if (!roadmap) {
+        // Old duplicate without ids: match by the topic title inside its name.
+        const title = String(task.name || "").replace(STANDALONE_NAME, "").trim().toLowerCase();
+        for (const r of roadmaps) {
+          const topic = (r.topics || []).find((t) => Number(t.day) === day && String(t.title || "").trim().toLowerCase() === title);
+          if (topic) { roadmap = r; break; }
+        }
+      }
+      if (!roadmap || !slotByRoadmap.has(roadmap.id)) return true;
+      // The slot shows this roadmap's topics for this day. A standalone task
+      // for a topic of a different day is left alone (it is not shown in the slot).
+      if (owner && Number(owner.topic.day) !== day) return true;
+      removed.push(task);
+      return false;
+    });
+    if (!removed.length) continue;
+    changed = true;
+    // Preserve completion + work logs from the removed duplicates.
+    const slotIds = new Set([...slotByRoadmap.values()].map((t) => t.id));
+    const extraLogs = removed.flatMap((t) => (t.workLogs || []).filter(hasLogContent));
+    removed.forEach((t) => { if (t.status === "completed" && t.topicId) completedTopicIds.add(t.topicId); });
+    nextDays[dayKey] = {
+      ...value,
+      tasks: kept.map((t) => (extraLogs.length && slotIds.has(t.id)
+        ? { ...t, workLogs: [...(t.workLogs || []), ...extraLogs] }
+        : t)),
+    };
+  }
+  if (!changed) return state;
+  let next = { ...state, days: nextDays };
+  if (completedTopicIds.size) {
+    const mark = (t) => (completedTopicIds.has(t.id) && !t.completed
+      ? { ...t, completed: true, completedAt: t.completedAt || new Date().toISOString() }
+      : t);
+    next = {
+      ...next,
+      roadmap: (next.roadmap || []).map(mark),
+      roadmaps: (next.roadmaps || []).map((r) => ({ ...r, topics: (r.topics || []).map(mark) })),
+    };
+  }
+  return next;
+}

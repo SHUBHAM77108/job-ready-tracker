@@ -5,6 +5,7 @@ import { loadLocalState, migrateState, storageKeyFor } from "../services/storage
 import { initialState } from "../data";
 import { mainRef, readMain, isChunkedManifest, loadChunkedState, saveChunkedState } from "../services/cloudStore";
 import { MAX_TOTAL_BYTES } from "../services/cloudChunks";
+import { cleanStandaloneRoadmapTasks } from "../services/roadmapLinks.jsx";
 
 // Same behaviour as the old useTracker hook, but the cloud copy is stored in
 // chunks across many Firestore documents (100 MB per user instead of 1 MB).
@@ -76,8 +77,11 @@ export function useTracker(user) {
         } catch (err) { console.error("Firestore load failed:", err); setSyncError(explainSyncError(err)); }
       }
       if (!cancelled) {
+        // Remove old standalone roadmap-topic tasks that duplicate a connected
+        // slot task (overlap fix); if anything was removed, save the cleaned state.
+        const cleaned = cleanStandaloneRoadmapTasks(next);
         // Legacy single-document data: let the save effect run once so it migrates to chunks right away.
-        fromRemote.current = !needsMigration; setState(next); loadedUid.current = user.uid; setLoading(false);
+        fromRemote.current = !needsMigration && cleaned === next; setState(cleaned); loadedUid.current = user.uid; setLoading(false);
       }
     })();
     return () => { cancelled = true; };
@@ -97,8 +101,10 @@ export function useTracker(user) {
         if (rev <= lastRev.current) return;   // something newer arrived while fetching
         lastRev.current = rev;
         mainData.current = data;
-        fromRemote.current = true;
-        setState(migrateState(stripMeta(cloudState)));
+        const migrated = migrateState(stripMeta(cloudState));
+        const cleaned = cleanStandaloneRoadmapTasks(migrated);
+        fromRemote.current = cleaned === migrated;
+        setState(cleaned);
         setSyncError("");
       } catch (err) { console.error("Firestore listener load failed:", err); setSyncError(explainSyncError(err)); }
     }, err => { console.error("Firestore listener failed:", err); setSyncError(explainSyncError(err)); });
@@ -145,6 +151,6 @@ export function useTracker(user) {
     return () => { document.removeEventListener("visibilitychange", flush); window.removeEventListener("pagehide", leave); };
   }, []);
 
-  const update = useCallback(updater => setState(prev => typeof updater === "function" ? updater(prev) : updater), []);
+  const update = useCallback(updater => setState(prev => cleanStandaloneRoadmapTasks(typeof updater === "function" ? updater(prev) : updater)), []);
   return { state, update, loading, syncError, setSyncError, maxTotalBytes: MAX_TOTAL_BYTES };
 }
