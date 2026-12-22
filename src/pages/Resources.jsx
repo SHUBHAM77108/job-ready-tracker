@@ -27,6 +27,7 @@ export default function Resources({ state, update, flash, selectedDay = 1 }) {
   const [viewTarget, setViewTarget] = useState(null);   // timetable shown in the big table pop-up
   const [resourceTarget, setResourceTarget] = useState(null);   // {day, taskId} whose Resources pop-up is open
   const [addResourceTaskId, setAddResourceTaskId] = useState("");   // today's task picked for a new resource
+  const [historyOpen, setHistoryOpen] = useState(false);   // Import history pop-up
 
   const schedules = state.schedules || [];
   const timetables = useMemo(() => schedules.filter(s => s.kind === "timetable"), [schedules]);
@@ -136,6 +137,7 @@ export default function Resources({ state, update, flash, selectedDay = 1 }) {
         {mainTimetable
           ? <Button onClick={() => setEditor({ existing: mainTimetable })}><Pencil size={15} /> Update table</Button>
           : <Button onClick={() => setEditor({ existing: null })}><Upload size={15} /> Create timetable</Button>}
+        <Button variant="secondary" onClick={() => setHistoryOpen(true)}><History size={15} /> Import history</Button>
         {mainTimetable && <Button variant="secondary" onClick={() => setRemoveTarget(mainTimetable)} aria-label="Delete timetable"><Trash2 size={15} /></Button>}
       </div>
       {error && <div className="error-box">{error}</div>}
@@ -162,7 +164,7 @@ export default function Resources({ state, update, flash, selectedDay = 1 }) {
         ? <div className="empty-state small compact-empty"><h3>No task resources yet</h3><p>Use the Resources button on any task in the Daily tracker, or add one above.</p></div>
         : <div className="res-groups">{resourceGroups.map(group => <article className="res-group" key={group.key}>
             <div className="res-group-head">
-              <div><strong>{group.name}</strong><small>Shown on this task every day{group.days.length ? ` · ${group.days.length} day${group.days.length === 1 ? "" : "s"}` : ""}{group.exampleTask?.start ? ` · ${group.exampleTask.start}${group.exampleTask.end ? `–${group.exampleTask.end}` : ""}` : ""}</small></div>
+              <div><strong title={group.name}>{group.name}</strong><small>Shown on this task every day{group.days.length ? ` · ${group.days.length} day${group.days.length === 1 ? "" : "s"}` : ""}{group.exampleTask?.start ? ` · ${group.exampleTask.start}${group.exampleTask.end ? `–${group.exampleTask.end}` : ""}` : ""}</small></div>
               <span className="res-count-chip">{group.links.length}</span>
               <Button variant="secondary" onClick={() => setResourceTarget({ day: group.exampleDay, taskId: group.exampleTask?.id, name: group.name })}><Plus size={14} /> Add</Button>
             </div>
@@ -172,8 +174,8 @@ export default function Resources({ state, update, flash, selectedDay = 1 }) {
                 <span className={`res-kind-icon kind-${kind.id}`}><ResourceKindIcon kind={kind.id} /></span>
                 <span className="res-copy">
                   {kind.id === "text"
-                    ? <><strong className="res-text-title">{link.title || "Text note"}</strong><span className="res-text-body">{link.text}</span></>
-                    : <a href={link.url} target="_blank" rel="noreferrer">{link.title || link.url} <ExternalLink size={12} /></a>}
+                    ? <><strong className="res-text-title" title={link.title || "Text note"}>{link.title || "Text note"}</strong><span className="res-text-body" title={link.text}>{link.text}</span></>
+                    : <a href={link.url} target="_blank" rel="noreferrer" title={link.title ? `${link.title} — ${link.url}` : link.url}>{link.title || link.url} <ExternalLink size={12} /></a>}
                   <small><span className={`res-kind-label kind-${kind.id}`}>{kind.label}</span>{kind.id !== "text" && <> · {link.url}</>}</small>
                   {kind.id === "image" && <a className="res-image-preview" href={link.url} target="_blank" rel="noreferrer"><img src={link.url} alt={link.title || "Resource image"} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.closest(".res-image-preview").style.display = "none"; }} /></a>}
                 </span>
@@ -186,28 +188,24 @@ export default function Resources({ state, update, flash, selectedDay = 1 }) {
           </article>)}</div>}
     </section>
 
-    <section className="panel import-history-panel">
-      <div className="panel-heading">
-        <div><h2>Import history</h2><p>Every timetable create and update is recorded here, newest first.</p></div>
-        <span className="resource-icon"><History size={18} /></span>
-      </div>
-      {history.length === 0
-        ? <div className="empty-state small compact-empty"><h3>No imports yet</h3><p>Create or update your timetable and it will be listed here.</p></div>
-        : <div className="saved-schedules">{history.map(h => <div className="saved-schedule" key={h.id}>
-            <span className="file-icon"><FileSpreadsheet size={18} /></span>
-            <div className="saved-schedule-info">
-              <strong>{h.name}</strong>
-              <span>{h.action || "Imported"}{h.fileName ? ` · ${h.fileName}` : ""}{h.taskCount != null ? ` · ${h.taskCount} task${h.taskCount === 1 ? "" : "s"}` : ""}{h.day ? ` · Day ${h.day}` : ""}{h.at ? ` · ${new Date(h.at).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}</span>
-            </div>
-            {h.legacy && <button className="icon-button danger" title="Remove from history (tasks stay)" onClick={() => update(st => ({ ...st, schedules: st.schedules.filter(x => x.id !== h.id) }))}><Trash2 size={15} /></button>}
-          </div>)}</div>}
-    </section>
-
     {lastImport && undoPreview && (undoPreview.removed > 0 || undoPreview.kept > 0) && <section className="panel undo-import-bar">
       <span className="resource-icon"><Undo2 size={18} /></span>
       <div className="undo-import-copy"><strong>Last import: {lastImport.name}</strong><span>{lastImport.taskCount} tasks added · {undoPreview.removed} can still be removed{undoPreview.kept ? ` · ${undoPreview.kept} already started (will stay)` : ""}</span></div>
       <Button variant="secondary" onClick={() => { setUndoText(""); setUndoAsk(true); }} disabled={!undoPreview.removed && !undoPreview.kept}><Undo2 size={14} /> Undo last import</Button>
     </section>}
+
+    {historyOpen && <Modal title="Import history" subtitle="Every timetable create and update is recorded here, newest first." onClose={() => setHistoryOpen(false)} size="md">
+      {history.length === 0
+        ? <div className="empty-state small compact-empty"><h3>No imports yet</h3><p>Create or update your timetable and it will be listed here.</p></div>
+        : <div className="saved-schedules import-history-list">{history.map(h => <div className="saved-schedule" key={h.id}>
+            <span className="file-icon"><FileSpreadsheet size={18} /></span>
+            <div className="saved-schedule-info">
+              <strong title={h.name}>{h.name}</strong>
+              <span title={`${h.action || "Imported"}${h.fileName ? ` · ${h.fileName}` : ""}`}>{h.action || "Imported"}{h.fileName ? ` · ${h.fileName}` : ""}{h.taskCount != null ? ` · ${h.taskCount} task${h.taskCount === 1 ? "" : "s"}` : ""}{h.day ? ` · Day ${h.day}` : ""}{h.at ? ` · ${new Date(h.at).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}</span>
+            </div>
+            {h.legacy && <button className="icon-button danger" title="Remove from history (tasks stay)" aria-label="Remove from history" onClick={() => update(st => ({ ...st, schedules: st.schedules.filter(x => x.id !== h.id) }))}><Trash2 size={15} /></button>}
+          </div>)}</div>}
+    </Modal>}
 
     {resourceTask && <TaskResourcesModal task={resourceTask} dateLabel="Shown on this task every day" onSaveLinks={links => saveResourceLinks(resourceTask.name, links)} onClose={() => setResourceTarget(null)} />}
 

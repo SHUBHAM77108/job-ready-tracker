@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, Check, FileSpreadsheet, Plus, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Check, Expand, FileSpreadsheet, Plus, Trash2, Upload } from "lucide-react";
 import Button from "./Button";
 import Modal from "./Modal";
 import DayDateField from "./DayDateField";
@@ -40,6 +40,7 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
   const [error, setError] = useState("");
   const [warning, setWarning] = useState(false);
   const [loadedFile, setLoadedFile] = useState("");
+  const [textEdit, setTextEdit] = useState(null); // {key, field, label, value} big text pop-up
 
   const clean = rows.filter((r) => r.name.trim());
   const looseCount = clean.filter((r) => !String(r.day).trim()).length;
@@ -90,7 +91,7 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
       <div className="tt-editor">
         <div className="tt-editor-section"><h3 className="tt-editor-heading">1 · Name &amp; file</h3><div className="tt-editor-top">
           <label className="field-label tt-name-field">Timetable name
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Daily study timetable" />
+            <input value={name} title={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Daily study timetable" />
           </label>
           <label className="button secondary tt-upload-btn">
             <Upload size={15} /> {existing ? "Load new CSV / Excel file" : "Upload CSV / Excel file"}
@@ -106,17 +107,18 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
         <div className="tt-editor-section"><h3 className="tt-editor-heading">2 · Tasks in the table <span>{clean.length} task{clean.length === 1 ? "" : "s"}</span></h3>
         <div className="table-wrap tt-editor-table">
           <table>
+            <colgroup><col className="tt-col-num" /><col className="tt-col-task" /><col className="tt-col-time" /><col className="tt-col-time" /><col className="tt-col-desc" /><col className="tt-col-day" /><col className="tt-col-action" /></colgroup>
             <thead><tr><th>#</th><th>Task</th><th>Start</th><th>End</th><th>Description</th><th>Day</th><th aria-label="Remove" /></tr></thead>
             <tbody>
               {rows.map((row, i) => (
                 <tr key={row.key}>
                   <td className="tt-row-num">{i + 1}</td>
-                  <td><input value={row.name} onChange={(e) => patchRow(row.key, { name: e.target.value })} placeholder="Task name" aria-label={`Task ${i + 1} name`} /></td>
-                  <td><input type="time" value={row.start} onChange={(e) => patchRow(row.key, { start: e.target.value })} aria-label={`Task ${i + 1} start time`} /></td>
-                  <td><input type="time" value={row.end} onChange={(e) => patchRow(row.key, { end: e.target.value })} aria-label={`Task ${i + 1} end time`} /></td>
-                  <td><input value={row.description} onChange={(e) => patchRow(row.key, { description: e.target.value })} placeholder="Optional" aria-label={`Task ${i + 1} description`} /></td>
-                  <td><input className="tt-day-input" inputMode="numeric" value={row.day} onChange={(e) => patchRow(row.key, { day: e.target.value.replace(/\D/g, "") })} placeholder="Every day" aria-label={`Task ${i + 1} day (blank repeats)`} /></td>
-                  <td><button type="button" className="icon-button danger" title={`Remove ${row.name || "row"}`} aria-label={`Remove row ${i + 1}`} onClick={() => removeRow(row.key)}><Trash2 size={15} /></button></td>
+                  <td><span className="tt-text-cell"><input readOnly value={row.name} title={row.name || "Click to write the task name"} placeholder="Task name — click to write" aria-label={`Task ${i + 1} name, click to edit in a big box`} onClick={() => setTextEdit({ key: row.key, field: "name", label: `Task ${i + 1} — task name`, value: row.name })} /><Expand size={14} aria-hidden="true" /></span></td>
+                  <td><input type="time" value={row.start} onChange={(e) => patchRow(row.key, { start: e.target.value })} title={row.start} aria-label={`Task ${i + 1} start time`} /></td>
+                  <td><input type="time" value={row.end} onChange={(e) => patchRow(row.key, { end: e.target.value })} title={row.end} aria-label={`Task ${i + 1} end time`} /></td>
+                  <td><span className="tt-text-cell"><input readOnly value={row.description} title={row.description || "Click to write a description"} placeholder="Optional — click to write" aria-label={`Task ${i + 1} description, click to edit in a big box`} onClick={() => setTextEdit({ key: row.key, field: "description", label: `${row.name || `Task ${i + 1}`} — description`, value: row.description })} /><Expand size={14} aria-hidden="true" /></span></td>
+                  <td><input className="tt-day-input" inputMode="numeric" value={row.day} onChange={(e) => patchRow(row.key, { day: e.target.value.replace(/\D/g, "") })} placeholder="Every day" title={row.day ? `Day ${row.day} only` : "Repeats on the days picked below"} aria-label={`Task ${i + 1} day (blank repeats)`} /></td>
+                  <td><button type="button" className="icon-button danger tt-row-action" title={`Remove ${row.name || "row"}`} aria-label={`Remove row ${i + 1}`} onClick={() => removeRow(row.key)}><Trash2 size={15} /></button></td>
                 </tr>
               ))}
             </tbody>
@@ -130,12 +132,12 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
             <DayDateField label="Until (last day)" day={endDay} onDay={(d) => setEndDay(clamp(d, 1, duration))} startDate={startDate} duration={duration} minDay={startDay} />
           </div>
           <div className="weekday-row" role="group" aria-label="Days of the week">
-            <span>Repeat on</span>
+            <span className="weekday-row-label">Repeat on</span>
             {[1, 2, 3, 4, 5, 6, 0].map((d) => (
               <button type="button" key={d} className={`weekday-chip ${weekdays.includes(d) ? "selected" : ""}`} aria-pressed={weekdays.includes(d)} onClick={() => toggleWeekday(d)}>{WEEKDAY_NAMES[d]}</button>
             ))}
           </div>
-          <p className="field-hint">
+          <p className="field-hint tt-repeat-summary">
             {looseCount} repeating task{looseCount === 1 ? "" : "s"} × {repeatDays} day{repeatDays === 1 ? "" : "s"} ({formatDate(dayDate(startDate, startDay))} to {formatDate(dayDate(startDate, endDay))})
             {dayCountRows ? ` · ${dayCountRows} day-specific task${dayCountRows === 1 ? "" : "s"}` : ""}
           </p>
@@ -157,6 +159,20 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
           <Button onClick={submit}><Check size={15} /> {existing ? (warning ? "Yes, update table" : "Update table") : "Create timetable"}</Button>
         </div>
       </div>
+      {textEdit && (
+        <Modal title={textEdit.label} subtitle="Write the full text here — Save puts it back into the table." onClose={() => setTextEdit(null)} size="md">
+          <div className="tt-big-text">
+            <textarea autoFocus rows={textEdit.field === "description" ? 8 : 4} value={textEdit.value}
+              onChange={(e) => setTextEdit((t) => ({ ...t, value: e.target.value }))}
+              placeholder={textEdit.field === "description" ? "Write the full description…" : "Write the full task name…"}
+              aria-label={textEdit.label} />
+            <div className="form-actions">
+              <Button variant="secondary" onClick={() => setTextEdit(null)}>Cancel</Button>
+              <Button onClick={() => { patchRow(textEdit.key, { [textEdit.field]: textEdit.value }); setTextEdit(null); }}><Check size={15} /> Save text</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </Modal>
   );
 }
