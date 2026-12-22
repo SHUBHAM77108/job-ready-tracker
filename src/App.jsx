@@ -83,7 +83,7 @@ export default function App() {
  const bellOn=remindersActive(state.settings);
  const sizeKB=stateSizeKB(state);
  const lastExport=(()=>{try{return Number(localStorage.getItem("job-ready-last-export")||0);}catch{return 0;}})();
- const backupDue=!backupDismissed&&(!lastExport||Date.now()-lastExport>7*86400000);
+ const planStartMs=Date.parse(state.settings.startDate||"");const planAgeDays=Number.isFinite(planStartMs)?(Date.now()-planStartMs)/86400000:0;const backupDue=!backupDismissed&&planAgeDays>=7&&(!lastExport||Date.now()-lastExport>7*86400000);
  const dismissBackup=()=>{try{localStorage.setItem("job-ready-backup-reminder-dismissed",String(Date.now()));}catch{}setBackupDismissed(true);};
  return withSplash(<div className="app-shell">
  <Sidebar mobileOpen={mobileOpen} onNavigate={()=>setMobileOpen(false)} roadmapCount={state.roadmap.length} projectCount={state.projects.length}/>
