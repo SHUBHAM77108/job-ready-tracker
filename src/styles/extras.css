@@ -718,3 +718,25 @@ button.topic-toggle:focus-visible{outline:2px solid var(--green);outline-offset:
   .tt-upload-zone{flex-wrap:wrap;padding:14px}
   .tt-upload-cta{flex:1 1 100%;justify-content:center}
 }
+
+/* fix30: roadmap header professional */
+.roadmap-switcher{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.roadmap-switch-item{display:flex;align-items:stretch;gap:8px}
+.roadmap-switch-chip{flex:1;min-width:0;display:grid;gap:8px;align-content:center;text-align:left;padding:14px 16px;border-radius:14px;font-size:15px}
+.roadmap-chip-top{display:flex;align-items:center;gap:8px;min-width:0}
+.roadmap-chip-name{font-size:16px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.roadmap-chip-open{margin-left:auto;flex:none;padding:3px 10px;border-radius:99px;background:var(--green);color:#06251a;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.roadmap-chip-meta{display:flex;gap:6px;flex-wrap:wrap}
+.roadmap-chip-meta span{padding:3px 9px;border:1px solid var(--line);border-radius:99px;font-size:12px;font-weight:700;color:var(--muted)}
+.roadmap-switch-item.is-open .roadmap-chip-meta span{border-color:color-mix(in srgb,var(--green) 40%,var(--line));color:var(--green)}
+.roadmap-add-topic{align-self:center;width:40px;height:40px;flex:none}
+.roadmap-head-panel{padding:20px}
+.roadmap-eyebrow{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--green);margin-bottom:4px}
+.roadmap-head-copy h2{margin:0;font-size:28px;line-height:1.15;overflow-wrap:anywhere}
+.roadmap-meta-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.roadmap-meta-chips span{padding:4px 11px;border:1px solid var(--line);border-radius:99px;background:var(--bg);font-size:12.5px;font-weight:700;color:var(--muted)}
+.roadmap-head-actions .button{min-height:42px;padding:0 16px}
+.roadmap-progress-row{margin-top:16px}
+.roadmap-progress-row .progress-track{height:10px}
+.roadmap-summary{margin-top:16px}
+@media(max-width:640px){.roadmap-switcher{grid-template-columns:1fr}.roadmap-head-copy h2{font-size:23px}.roadmap-head-actions{width:100%}.roadmap-head-actions .button{flex:1;justify-content:center}}
