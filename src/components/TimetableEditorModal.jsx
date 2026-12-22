@@ -88,7 +88,7 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
       size="lg"
     >
       <div className="tt-editor">
-        <div className="tt-editor-top">
+        <div className="tt-editor-section"><h3 className="tt-editor-heading">1 · Name &amp; file</h3><div className="tt-editor-top">
           <label className="field-label tt-name-field">Timetable name
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Daily study timetable" />
           </label>
@@ -101,8 +101,9 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
           <FileSpreadsheet size={13} /> Columns: Task, Start, End, Description, Day (optional).
           Rows without a Day repeat on the days you pick below; a row with a Day goes only to that day.
           {loadedFile ? <> Loaded <b>{loadedFile}</b> into the preview — edit it before saving.</> : null}
-        </p>
+        </p></div>
 
+        <div className="tt-editor-section"><h3 className="tt-editor-heading">2 · Tasks in the table <span>{clean.length} task{clean.length === 1 ? "" : "s"}</span></h3>
         <div className="table-wrap tt-editor-table">
           <table>
             <thead><tr><th>#</th><th>Task</th><th>Start</th><th>End</th><th>Description</th><th>Day</th><th aria-label="Remove" /></tr></thead>
@@ -121,9 +122,9 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
             </tbody>
           </table>
         </div>
-        <Button variant="secondary" onClick={() => setRows((list) => [...list, blankRow()])}><Plus size={14} /> Add row</Button>
+        <div className="tt-editor-row-actions"><Button variant="secondary" onClick={() => setRows((list) => [...list, blankRow()])}><Plus size={14} /> Add row</Button><span className="muted-text">Blank Day = repeats · a Day number = only that day</span></div></div>
 
-        <div className="tt-editor-days">
+        <div className="tt-editor-section tt-editor-days"><h3 className="tt-editor-heading">3 · Repeat days</h3>
           <div className="form-two">
             <DayDateField label="Repeat from" day={startDay} onDay={(d) => setStartDay(clamp(d, 1, duration))} startDate={startDate} duration={duration} />
             <DayDateField label="Until (last day)" day={endDay} onDay={(d) => setEndDay(clamp(d, 1, duration))} startDate={startDate} duration={duration} minDay={startDay} />
@@ -150,7 +151,7 @@ export default function TimetableEditorModal({ existing = null, state, onSave, o
           </div>
         )}
         {error && <div className="error-box" role="alert">{error}</div>}
-        <div className="form-actions">
+        <div className="form-actions tt-editor-actions">
           <span className="muted-text">{clean.length} task{clean.length === 1 ? "" : "s"} in the table</span>
           <Button variant="secondary" onClick={warning ? () => setWarning(false) : onClose}>Cancel</Button>
           <Button onClick={submit}><Check size={15} /> {existing ? (warning ? "Yes, update table" : "Update table") : "Create timetable"}</Button>

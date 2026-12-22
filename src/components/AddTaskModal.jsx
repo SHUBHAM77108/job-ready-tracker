@@ -66,8 +66,8 @@ export default function AddTaskModal({ state, update, flash, initialDay = 1, onC
   };
 
   return <>
-    <Modal title="Add task" subtitle="Pick a date, or repeat the task every day." onClose={onClose} size="lg">
-      <form className="project-form" onSubmit={save}>
+    <Modal title="Add new task" subtitle="One pop-up everywhere: pick a date, or repeat the task every day." onClose={onClose} size="lg">
+      <form className="project-form add-task-form" onSubmit={save}>
         <WhenPicker mode={repeat} onMode={setRepeat} date={targetDate} onDate={setTargetDate} startDate={startDate} duration={duration} />
         <label>Task name *<input required autoFocus value={task.name} onChange={(e) => setTask({ ...task, name: e.target.value })} placeholder="e.g. JavaScript practice" /></label>
         <label>Description<textarea value={task.description} onChange={(e) => setTask({ ...task, description: e.target.value })} placeholder="What should you work on?" /></label>
@@ -80,7 +80,7 @@ export default function AddTaskModal({ state, update, flash, initialDay = 1, onC
           <label>Project / resource URL<input type="url" placeholder="https://..." value={task.url || ""} onChange={(e) => setTask({ ...task, url: e.target.value })} /></label>
         </div>
         <label className="inline-check"><input type="checkbox" checked={task.required !== false} onChange={(e) => setTask({ ...task, required: e.target.checked })} /> Required for day completion</label>
-        <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit"><Save size={14} /> Add task</Button></div>
+        <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit"><Save size={14} /> Add new task</Button></div>
       </form>
     </Modal>
     {conflict && <ConflictDialog

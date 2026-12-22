@@ -628,3 +628,18 @@ button.topic-toggle:focus-visible{outline:2px solid var(--green);outline-offset:
   .tt-editor-table{max-height:52vh}
   .header-actions .button{flex:1 1 auto;justify-content:center}
 }
+
+/* fix27: timetable page clean-up + editor sections */
+.tt-flow-panel{display:grid;gap:12px}
+.tt-main-meta{display:flex;flex-wrap:wrap;gap:8px}
+.tt-main-meta span{padding:5px 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--muted)}
+.tt-main-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.import-history-panel{margin-top:16px}
+.undo-import-bar{margin-top:16px}
+.add-task-form{display:grid;gap:14px}
+.tt-editor-section{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.tt-editor-heading{margin:0;font-size:14px;font-weight:700;letter-spacing:.02em;display:flex;gap:8px;align-items:center}
+.tt-editor-heading span{font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.tt-editor-row-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tt-editor-actions{position:sticky;bottom:0;background:var(--surface);padding:12px 0 2px;border-top:1px solid var(--line)}
+@media(max-width:640px){.tt-main-actions>*{flex:1 1 auto}.tt-editor-section{padding:12px}.tt-editor-actions>*{flex:1 1 auto}}

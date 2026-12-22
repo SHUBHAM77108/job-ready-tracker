@@ -129,8 +129,28 @@ export function saveTimetableTable(state, { existing = null, name, sourceFile = 
   days = daySync.days;
   const schedules = [timetable, ...(state.schedules || []).filter((x) => x.id !== timetable.id)];
   const dayCount = timetableDays(timetable, startDate, duration).length;
+  // Record every create/update in Import history (newest first) and point
+  // "Last import" at this save so the bottom undo bar stays current.
+  const now = new Date().toISOString();
+  const historyEntry = {
+    id: makeId(),
+    name: timetable.name,
+    fileName: timetable.sourceFile || "",
+    action: existing ? "Table updated" : "Timetable created",
+    taskCount: looseRows.length + dayRows.length,
+    at: now,
+  };
+  const importHistory = [historyEntry, ...(state.importHistory || [])].slice(0, 50);
+  const lastImport = {
+    name: timetable.name,
+    fileName: timetable.sourceFile || timetable.name,
+    taskCount: sync.added + daySync.added,
+    importId: timetable.dayImportId,
+    timetableId: timetable.id,
+    at: now,
+  };
   return {
-    state: { ...state, days, schedules },
+    state: { ...state, days, schedules, importHistory, lastImport },
     timetable,
     stats: { ...sync, dayAdded: daySync.added, dayRemoved: daySync.removed, kept: sync.kept + daySync.kept, skippedDuplicates: daySync.skippedDuplicates, outOfRange, dayCount, rowCount: looseRows.length, dayRowCount: dayRows.length },
   };

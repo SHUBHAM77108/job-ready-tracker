@@ -322,7 +322,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
             <p>{longDate(date)}</p>
             <div className="tasks-chips"><span className="chip ok"><Check size={12} /> {done} done</span><span className="chip">{openTasks} left</span>{requiredTasks.length > 0 && <span className="chip">{requiredDone}/{requiredTasks.length} required</span>}</div>
           </div>
-          <Button onClick={() => setAddOpen(true)}><Plus size={15} /> Add task</Button>
+          <Button onClick={() => setAddOpen(true)}><Plus size={15} /> Add new task</Button>
         </div>
         {tasks.length ? clusterTasks(tasks).map((group, gi) => {
           const clash = group.filter(isActive).length > 1;
