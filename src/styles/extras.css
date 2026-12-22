@@ -196,3 +196,29 @@
 .tmenu button:hover,.tmenu button:focus-visible{background:rgba(127,127,127,.14);outline:none}
 .tmenu button.danger{color:#c0392b}
 @media (max-width:640px){.tmenu{min-width:210px}.tmenu button{padding:12px}}
+
+/* Connect-to-tasks dropdown, topic search, per-roadmap add button */
+.connect-dropdown{position:relative;display:grid;gap:8px}
+.connect-dropdown-button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s}
+.connect-dropdown-button:hover{border-color:color-mix(in srgb,var(--green) 55%,var(--line))}
+.connect-dropdown-button.open{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.connect-dropdown-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.connect-dropdown-count{flex:none;font-size:12px;font-weight:700;color:var(--green);background:var(--green-soft);border-radius:999px;padding:2px 8px}
+.connect-dropdown-chevron{flex:none;color:var(--muted);transition:transform .15s}
+.connect-dropdown-button.open .connect-dropdown-chevron{transform:rotate(180deg)}
+.connect-dropdown-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:40;max-height:260px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 16px 40px rgba(0,0,0,.16);display:grid;gap:2px}
+.connect-dropdown-option{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-size:13.5px;font-weight:600;cursor:pointer}
+.connect-dropdown-option:hover{background:var(--bg)}
+.connect-dropdown-option.selected{background:var(--green-soft);color:var(--green)}
+.connect-dropdown-option input{flex:none;width:17px;height:17px;margin:0;accent-color:var(--green)}
+.connect-dropdown-option span{flex:1;min-width:0}
+.connect-dropdown-check{flex:none}
+.connect-dropdown-empty{margin:0;padding:10px;color:var(--muted);font-size:13px}
+.topic-search{position:relative;display:flex;align-items:center}
+.topic-search-icon{position:absolute;left:12px;color:var(--muted);pointer-events:none}
+.topic-search input{padding-left:38px;padding-right:38px;border-radius:12px;min-height:42px}
+.topic-search-clear{position:absolute;right:6px;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer}
+.topic-search-clear:hover{background:var(--bg);color:inherit}
+.roadmap-switch-item{display:inline-flex;align-items:center;gap:4px}
+.roadmap-add-topic{flex:none}
+@media (max-width:640px){.connect-dropdown-menu{max-height:220px}.topic-tools .topic-search{flex:1 1 100%}}

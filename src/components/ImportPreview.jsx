@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, X } from "lucide-react";
 import Button from "./Button";
+import ConnectTasksDropdown from "./ConnectTasksDropdown";
 
 // Preview of an imported CSV/Excel file before anything is saved.
 // For roadmaps it also warns about topics that already exist (same name), so importing the
@@ -19,8 +20,8 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
   const toggleSkip = (wd) => setSkipWeekdays((list) => (list.includes(wd) ? list.filter((d) => d !== wd) : [...list, wd]));
   const submit = () => {
     if (mode === "roadmap") {
-      if (!name.trim()) { setFormError("Roadmap ka naam likho — jaise JavaScript Roadmap ya English Speaking."); return; }
-      if (taskOptions.length && !connected.length) { setFormError("Kam se kam ek task select karo — ye roadmap kis daily task ke saath connect hoga? Bina task select kiye upload nahi hoga, kyunki phir aaj ka topic Daily tracker mein nahi dikhega."); return; }
+      if (!name.trim()) { setFormError("Enter a roadmap name — for example JavaScript Roadmap or English Speaking."); return; }
+      if (taskOptions.length && !connected.length) { setFormError("Select at least one task — which daily task should this roadmap connect to? Without a task, today's topic will not show in the Daily Tracker."); return; }
     }
     setFormError("");
     const topicsPerDay = follow === "two" ? 2 : follow === "slots" ? Math.max(1, connected.length || 1) : follow === "custom" ? Math.max(1, Math.min(12, Number(perDay) || 1)) : 1;
@@ -44,23 +45,23 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
       <div className="panel-heading">
         <div>
           <h2>Preview before importing</h2>
-          <p>{preview.fileName} · {rows.length} topics mile{asNew ? " · naya roadmap banega" : ""}. Jo topic nahi chahiye, use hata do.</p>
+          <p>{preview.fileName} · {rows.length} topics found{asNew ? " · a new roadmap will be created" : ""}. Remove any topic you do not want.</p>
         </div>
         <button className="icon-button" onClick={onCancel} aria-label="Close preview"><X size={17} /></button>
       </div>
 
       <label className="field-label">
-        {mode === "roadmap" ? "Roadmap ka naam *" : "Name for this timetable"}
+        {mode === "roadmap" ? "Roadmap name *" : "Name for this timetable"}
         <input value={name} onChange={(e) => { setName(e.target.value); setFormError(""); }} placeholder="e.g. JavaScript Roadmap" aria-label={`Name for this ${mode}`} />
-        {mode === "roadmap" && <small className="field-hint">File ke naam se suggestion bhara hai — chaaho to apna naam likh do. Baad mein Roadmap settings se badal bhi sakte ho.</small>}
+        {mode === "roadmap" && <small className="field-hint">Suggested from the file name — change it if you like. You can also rename it later in Roadmap settings.</small>}
       </label>
 
       {mode === "roadmap" && duplicateCount > 0 && !replace && (
         <div className="warn-box" role="alert">
-          {duplicateCount} topic{duplicateCount === 1 ? "" : "s"} pehle se roadmap mein hai (same naam).
+          {duplicateCount} topic{duplicateCount === 1 ? "" : "s"} already in the roadmap (same name).
           {skipDuplicates
-            ? " Ye skip ho jayenge, duplicate nahi banenge."
-            : " 'Skip duplicates' band hai, isliye ye dobara add ho jayenge aur duplicate ban jayenge."}
+            ? " These will be skipped, so no duplicates are created."
+            : " 'Skip duplicates' is off, so these will be added again as duplicates."}
         </div>
       )}
 
@@ -70,7 +71,7 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
             <tr>
               <th><input type="checkbox" checked={all} aria-label="Select all rows" onChange={(e) => setSelected(Object.fromEntries(rows.map((r) => [r.id, e.target.checked])))} /></th>
               <th>{mode === "roadmap" ? "Topic / task" : "Task"}</th>
-              <th>Start</th><th>End</th><th>Description</th><th>Day</th><th>Hatao</th>
+              <th>Start</th><th>End</th><th>Description</th><th>Day</th><th>Remove</th>
             </tr>
           </thead>
           <tbody>
@@ -79,15 +80,15 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
                 <td><input type="checkbox" checked={!!selected[row.id]} aria-label={`Select ${row.title || "row"}`} onChange={(e) => setSelected((s) => ({ ...s, [row.id]: e.target.checked }))} /></td>
                 <td>
                   {row.title || "Untitled row"}
-                  {isDuplicate(row) && <span className="dup-badge"> pehle se hai</span>}
+                  {isDuplicate(row) && <span className="dup-badge"> already exists</span>}
                 </td>
                 <td>{row.start || "—"}</td>
                 <td>{row.end || "—"}</td>
                 <td>{row.description || "—"}</td>
                 <td>{row.day || (mode === "timetable" ? "Every day" : "—")}</td>
                 <td>{selected[row.id]
-                  ? <button type="button" className="icon-button danger" title="Ye topic hata do" aria-label={`Hatao ${row.title || "topic"}`} onClick={() => setSelected((s2) => ({ ...s2, [row.id]: false }))}><X size={15} /></button>
-                  : <button type="button" className="link-button" onClick={() => setSelected((s2) => ({ ...s2, [row.id]: true }))}>Wapas lao</button>}</td>
+                  ? <button type="button" className="icon-button danger" title="Remove this topic" aria-label={`Remove ${row.title || "topic"}`} onClick={() => setSelected((s2) => ({ ...s2, [row.id]: false }))}><X size={15} /></button>
+                  : <button type="button" className="link-button" onClick={() => setSelected((s2) => ({ ...s2, [row.id]: true }))}>Restore</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -98,51 +99,43 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
         <>
           {!asNew && <label className="field-label check-row">
             <input type="checkbox" checked={skipDuplicates} disabled={replace} onChange={(e) => setSkipDuplicates(e.target.checked)} />
-            <span>Skip duplicates — jo topics pehle se hain, unhe dobara mat add karo (recommended)</span>
+            <span>Skip duplicates — do not add topics that already exist (recommended)</span>
           </label>}
           {taskOptions.length > 0 && (
             <div className="connect-tasks">
-              <span className="when-label">Connect to task(s) — ye roadmap kin daily tasks ke saath join hai?</span>
-              <div className="skip-days-row" role="group" aria-label="Connect roadmap to tasks">
-                {taskOptions.map((name) => (
-                  <label key={name} className={`skip-day-chip ${connected.includes(name) ? "selected" : ""}`}>
-                    <input type="checkbox" checked={connected.includes(name)} onChange={() => toggleConnected(name)} aria-label={`Connect to ${name}`} />
-                    {name}
-                  </label>
-                ))}
-              </div>
-              <small className="field-hint">Kam se kam ek task select karna zaroori hai. Tick kiye hue task ke neeche roz aaj ka topic dikhega. Ek se zyada task tick kar sakte ho — dusre slot mein agla topic dikhega.</small>
+              <ConnectTasksDropdown options={taskOptions} selected={connected} onToggle={toggleConnected} label="Connect to task(s)" />
+              <small className="field-hint">Select at least one task. Today's topic shows inside each connected task, and later slots show the next topics.</small>
             </div>
           )}
           <div className="connect-tasks">
-            <span className="when-label">Kaise follow karna hai?</span>
-            <div className="follow-presets" role="radiogroup" aria-label="Follow karne ka tareeka">
-              {[["one","Har din 1 topic","Roz ek topic, aaram se"],["two","Har din 2 topics","Roz do topics, tez pace"],["slots","Alag-alag time par","Har connected task/slot mein agla topic"],["file","File ke Day ke hisaab se","CSV mein jo Day likha hai, wahi date"],["custom","Custom","Khud tay karo roz kitne topics"]].map(([v,label,hint]) => (
+            <span className="when-label">How do you want to follow it?</span>
+            <div className="follow-presets" role="radiogroup" aria-label="How to follow">
+              {[["one","1 topic per day","One topic a day, steady pace"],["two","2 topics per day","Two topics a day, faster pace"],["slots","Different times","Next topic in each connected task/slot"],["file","Use the Day column","Use the Day values from the CSV file"],["custom","Custom","Choose topics per day yourself"]].map(([v,label,hint]) => (
                 <label key={v} className={`follow-preset ${follow === v ? "selected" : ""}`}>
                   <input type="radio" name="import-follow" checked={follow === v} onChange={() => setFollow(v)} />
                   <span><strong>{label}</strong><small>{hint}</small></span>
                 </label>
               ))}
             </div>
-            {follow === "custom" && <label className="field-label">Roz kitne topics?<input type="number" min="1" max="12" value={perDay} onChange={(e) => setPerDay(e.target.value)} aria-label="Roz kitne topics" /></label>}
-            {follow === "slots" && <small className="field-hint">Upar jitne task select karoge, roz utne hi topics aage badhenge — har slot mein agla topic.</small>}
-            {follow !== "file" && <small className="field-hint">Topics isi kram mein dates par lagenge, weekly off wale din skip karke.</small>}
+            {follow === "custom" && <label className="field-label">Topics per day?<input type="number" min="1" max="12" value={perDay} onChange={(e) => setPerDay(e.target.value)} aria-label="Topics per day" /></label>}
+            {follow === "slots" && <small className="field-hint">The more tasks you select above, the more topics advance each day — the next topic in each slot.</small>}
+            {follow !== "file" && <small className="field-hint">Topics will be placed in this order, skipping weekly off days.</small>}
           </div>
           <div className="connect-tasks">
-            <span className="when-label">Weekly off — kin dinon par topic nahi lagega?</span>
+            <span className="when-label">Weekly off — which days should have no topics?</span>
             <div className="skip-days-row" role="group" aria-label="Weekly off days">
               {WEEKDAYS.map(([wd, label]) => (
                 <label key={wd} className={`skip-day-chip ${skipWeekdays.includes(wd) ? "selected" : ""}`}>
-                  <input type="checkbox" checked={skipWeekdays.includes(wd)} onChange={() => toggleSkip(wd)} aria-label={`${label} off rakho`} />
+                  <input type="checkbox" checked={skipWeekdays.includes(wd)} onChange={() => toggleSkip(wd)} aria-label={`Keep ${label} off`} />
                   {label}
                 </label>
               ))}
             </div>
-            <small className="field-hint">Sunday pehle se tick hai. Koi aur din off rakhna ho to woh tick karo. Baad mein Roadmap settings se badal bhi sakte ho.</small>
+            <small className="field-hint">Sunday is selected by default. Select another day if you want a different day off. You can change this later in Roadmap settings.</small>
           </div>
           {!asNew && <label className="field-label check-row">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-            <span>Replace all current topics with this file — purane saare topics hat jayenge, sirf file wale rahenge</span>
+            <span>Replace all current topics with this file — all current topics will be removed</span>
           </label>}
         </>
       )}
@@ -150,14 +143,14 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
       {formError && <div className="error-box" role="alert">{formError}</div>}
       <div className="form-actions">
         <span className="muted-text">
-          {count} topics selected{mode === "roadmap" && importCount !== count ? ` · ${importCount} import honge` : ""}
+          {count} topics selected{mode === "roadmap" && importCount !== count ? ` · ${importCount} will be imported` : ""}
         </span>
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
         <Button
           disabled={mode === "roadmap" && importCount === 0}
           onClick={submit}
         >
-          <Check size={15} /> {mode === "timetable" ? "Continue" : asNew ? "Roadmap banao" : "Import selected"}
+          <Check size={15} /> {mode === "timetable" ? "Continue" : asNew ? "Create roadmap" : "Import selected"}
         </Button>
       </div>
     </section>

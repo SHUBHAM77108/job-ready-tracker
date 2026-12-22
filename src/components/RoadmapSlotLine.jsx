@@ -20,7 +20,7 @@ export default function RoadmapSlotLine({ entries = [], topics, onAdd }) {
             <small className="slot-topic-label">
               {entry.roadmapName}
               {entry.slotCount > 1 ? ` · slot ${entry.slotIndex + 1} of ${entry.slotCount}` : ""}
-              {" — aaj ka topic"}
+              {" — today's topic"}
             </small>
             {entry.topics.length ? (
               <span className="slot-chips">
@@ -33,10 +33,10 @@ export default function RoadmapSlotLine({ entries = [], topics, onAdd }) {
               </span>
             ) : (
               <span className="slot-topic-empty">
-                Aaj is roadmap ka koi topic nahi hai (off day ho sakta hai)
+                No topic from this roadmap today (it may be an off day)
                 {onAdd && (
                   <button type="button" className="slot-link" onClick={(e) => { e.stopPropagation(); onAdd(); }}>
-                    Roadmap kholo
+                    Open roadmap
                   </button>
                 )}
               </span>

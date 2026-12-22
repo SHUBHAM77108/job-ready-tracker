@@ -57,20 +57,20 @@ export default function PendingTopicsBanner({ state, update, flash }) {
     update((s) => applyShift(s, group.roadmap.id, today));
     setConfirm(null);
     flash(
-      `Ho gaya — ${plan.movedCount} topics aage shift ho gaye. Aakhri topic ab ${formatDate(
+      `Done — ${plan.movedCount} topics shifted forward. The last topic is now on ${formatDate(
         dayDate(state.settings.startDate, plan.newLastDay)
-      )} ko hoga.`
+      )}.`
     );
   };
 
   const doExtra = (group) => {
     update((s) => markExtraTime(s, group.roadmap.id, group.topics.map((t) => t.id)));
-    flash("Theek hai — pending topic aaj ke saath dikhta rahega, extra time mein complete kar lena.");
+    flash("OK — the pending topic will stay with today so you can complete it in extra time.");
   };
 
   const doComplete = (item) => {
     update((s) => completePendingTopic(s, item.roadmapId, item.topic.id));
-    flash(`Complete mark ho gaya: ${item.topic.title}`);
+    flash(`Marked complete: ${item.topic.title}`);
   };
 
   return (
@@ -83,22 +83,22 @@ export default function PendingTopicsBanner({ state, update, flash }) {
             </span>
             <div>
               <strong>
-                {group.roadmap.name || "Roadmap"} ke {group.topics.length} topic
-                {group.topics.length === 1 ? "" : "s"} pending{" "}
-                {group.topics.length === 1 ? "hai" : "hain"}
+                {group.topics.length} pending topic
+                {group.topics.length === 1 ? "" : "s"} in {group.roadmap.name || "Roadmap"}
+                
               </strong>
               <p>
                 {group.daysMissed === 1
-                  ? "Pichhle din ka topic complete nahi hua."
-                  : `Pichhle ${group.daysMissed} dinon ke topics complete nahi hue.`}{" "}
-                Kya karna hai — sab aage shift kar dun, ya tum extra time nikal kar kar loge?
+                  ? "Yesterday's topic was not completed."
+                  : `Topics from the last ${group.daysMissed} days were not completed.`}{" "}
+                What would you like to do — shift everything forward, or complete it in extra time?
               </p>
             </div>
             <button
               type="button"
               className="icon-button"
-              aria-label="Baad mein poochho"
-              title="Baad mein poochho"
+              aria-label="Ask later"
+              title="Ask later"
               onClick={() => dismiss(group)}
             >
               <X size={16} />
@@ -111,26 +111,25 @@ export default function PendingTopicsBanner({ state, update, flash }) {
                 <small>{formatDate(dayDate(state.settings.startDate, Number(topic.day)))}</small>
               </li>
             ))}
-            {group.topics.length > 6 && <li className="pending-topic-more">…aur {group.topics.length - 6} topics</li>}
+            {group.topics.length > 6 && <li className="pending-topic-more">…and {group.topics.length - 6} more topics</li>}
           </ul>
           {missedTasks > 0 && (
             <p className="pending-missed-note">
-              Pichhle dinon ke {missedTasks} daily task{missedTasks === 1 ? "" : "s"} bhi incomplete{" "}
-              {missedTasks === 1 ? "hai" : "hain"} — woh roz wale tasks hain, unhe Daily tracker mein
-              pichhla din kholkar complete ya skip kar sakte ho.
+              {missedTasks} daily task{missedTasks === 1 ? "" : "s"} from previous days also incomplete.
+              Open the previous day in the Daily Tracker to complete or skip them.
             </p>
           )}
           <div className="pending-banner-actions">
             <Button
               onClick={() => setConfirm({ group, plan: planShift(state, group.roadmap, today) })}
             >
-              <CalendarClock size={15} /> Sab aage shift kar do
+              <CalendarClock size={15} /> Shift everything forward
             </Button>
             <Button variant="secondary" onClick={() => doExtra(group)}>
-              <Clock3 size={15} /> Main extra time mein kar lunga
+              <Clock3 size={15} /> I will do it in extra time
             </Button>
             <button type="button" className="link-button" onClick={() => dismiss(group)}>
-              Baad mein poochho
+              Ask later
             </button>
           </div>
         </section>
@@ -143,8 +142,8 @@ export default function PendingTopicsBanner({ state, update, flash }) {
               <Clock3 size={18} />
             </span>
             <div>
-              <strong>Pending — extra time mein karna hai</strong>
-              <p>Ye topics schedule se peeche hain. Ho jayein to complete mark kar do.</p>
+              <strong>Pending — to complete in extra time</strong>
+              <p>These topics are behind schedule. Mark them complete when done.</p>
             </div>
           </div>
           <ul className="pending-topic-list">
@@ -165,33 +164,32 @@ export default function PendingTopicsBanner({ state, update, flash }) {
 
       {confirm?.plan && (
         <Modal
-          title="Sab aage shift kar dun?"
-          subtitle="Pending aur uske baad ke topics aage khisak jayenge"
+          title="Shift everything forward?"
+          subtitle="Pending and later topics will move forward"
           onClose={() => setConfirm(null)}
         >
           <div className="pending-confirm-body">
             <p>
               <strong>{confirm.plan.movedCount} topics</strong> kul{" "}
               <strong>
-                {confirm.plan.offset} study din
+                {confirm.plan.offset} study days
               </strong>{" "}
-              aage shift honge (weekly off wale din skip karke). Ek din mein do topics ka burden
-              nahi padega.
+              will shift forward, skipping weekly off days, so you will not have two topics in one day.
             </p>
             <p>
-              Pehla pending topic ab{" "}
+              The first pending topic will now be on{" "}
               <strong>{formatDate(dayDate(state.settings.startDate, confirm.plan.targetDay))}</strong>{" "}
-              ko hoga, aur aakhri topic{" "}
+              and the last topic will move from{" "}
               <strong>{formatDate(dayDate(state.settings.startDate, confirm.plan.oldLastDay))}</strong>{" "}
-              se badhkar{" "}
+              to{" "}
               <strong>{formatDate(dayDate(state.settings.startDate, confirm.plan.newLastDay))}</strong>{" "}
-              ko ho jayega.
+              .
               {confirm.plan.newDuration > (Number(confirm.group.roadmap.durationDays) || 0) &&
-                ` Roadmap ki duration bhi ${confirm.plan.newDuration} din ho jayegi.`}
+                ` The roadmap duration will also become ${confirm.plan.newDuration} days.`}
             </p>
             <div className="pending-banner-actions">
               <Button onClick={doShift}>
-                <CalendarClock size={15} /> Haan, shift kar do
+                <CalendarClock size={15} /> Yes, shift forward
               </Button>
               <Button variant="secondary" onClick={() => setConfirm(null)}>
                 Cancel
