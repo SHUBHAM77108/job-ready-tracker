@@ -448,3 +448,19 @@
 .lg-done{background:#1d7a52}.lg-missed{background:rgba(220,80,80,.5)}.lg-off{background:rgba(140,160,150,.4)}.lg-today{border:2px solid #2ecc8f}
 .auto-backup-box{margin-top:14px;padding:12px;border:1px solid var(--border,#2a3a33);border-radius:14px}
 @media (max-width:640px){.streak-cal{max-width:none}.streak-day{min-height:40px;font-size:14px}}
+
+/* fix19: compact centered streak card, calendar behind arrow */
+.streak-compact{max-width:520px;margin:16px auto;padding:16px 18px;text-align:center}
+.streak-compact-head{display:flex;flex-direction:column;align-items:center;gap:10px}
+.streak-compact-head h2{margin:0;font-size:18px}
+.streak-compact .streak-stats{justify-content:center;margin:0}
+.streak-compact .streak-stat{padding:8px 14px}
+.streak-toggle{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:1px solid var(--border,#2a3a33);border-radius:999px;background:transparent;color:inherit;font-size:14px;cursor:pointer}
+.streak-toggle:hover{border-color:#2ecc8f;color:#2ecc8f}
+.streak-arrow{transition:transform .2s ease}
+.streak-arrow.is-open{transform:rotate(180deg)}
+.streak-cal-wrap{margin-top:14px}
+.streak-note{margin:0 0 10px;font-size:13px;opacity:.75;text-align:center}
+.streak-compact .streak-cal{margin:0 auto}
+.streak-compact .streak-legend{justify-content:center}
+@media (max-width:640px){.streak-compact{max-width:none;margin:12px 0}.streak-compact .streak-stats{gap:8px}}
