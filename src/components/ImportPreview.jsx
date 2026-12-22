@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, X } from "lucide-react";
 import Button from "./Button";
 import ConnectTasksDropdown from "./ConnectTasksDropdown";
+import { MultiSelectMenu, SingleSelectMenu, WEEKLY_OFF_OPTIONS, followOptions } from "./SelectMenu";
 
 // Preview of an imported CSV/Excel file before anything is saved.
 // For roadmaps it also warns about topics that already exist (same name), so importing the
@@ -16,7 +17,6 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
   const [formError, setFormError] = useState("");
   const [follow, setFollow] = useState("one");
   const [perDay, setPerDay] = useState(2);
-  const WEEKDAYS = [[1,"Mon"],[2,"Tue"],[3,"Wed"],[4,"Thu"],[5,"Fri"],[6,"Sat"],[0,"Sun"]];
   const toggleSkip = (wd) => setSkipWeekdays((list) => (list.includes(wd) ? list.filter((d) => d !== wd) : [...list, wd]));
   const submit = () => {
     if (mode === "roadmap") {
@@ -108,29 +108,13 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
             </div>
           )}
           <div className="connect-tasks">
-            <span className="when-label">How do you want to follow it?</span>
-            <div className="follow-presets" role="radiogroup" aria-label="How to follow">
-              {[["one","1 topic per day","One topic a day, steady pace"],["two","2 topics per day","Two topics a day, faster pace"],["slots","Different times","Next topic in each connected task/slot"],["file","Use the Day column","Use the Day values from the CSV file"],["custom","Custom","Choose topics per day yourself"]].map(([v,label,hint]) => (
-                <label key={v} className={`follow-preset ${follow === v ? "selected" : ""}`}>
-                  <input type="radio" name="import-follow" checked={follow === v} onChange={() => setFollow(v)} />
-                  <span><strong>{label}</strong><small>{hint}</small></span>
-                </label>
-              ))}
-            </div>
+            <SingleSelectMenu label="How do you want to follow it?" options={followOptions(true)} value={follow} onChange={setFollow} />
             {follow === "custom" && <label className="field-label">Topics per day?<input type="number" min="1" max="12" value={perDay} onChange={(e) => setPerDay(e.target.value)} aria-label="Topics per day" /></label>}
             {follow === "slots" && <small className="field-hint">The more tasks you select above, the more topics advance each day — the next topic in each slot.</small>}
             {follow !== "file" && <small className="field-hint">Topics will be placed in this order, skipping weekly off days.</small>}
           </div>
           <div className="connect-tasks">
-            <span className="when-label">Weekly off — which days should have no topics?</span>
-            <div className="skip-days-row" role="group" aria-label="Weekly off days">
-              {WEEKDAYS.map(([wd, label]) => (
-                <label key={wd} className={`skip-day-chip ${skipWeekdays.includes(wd) ? "selected" : ""}`}>
-                  <input type="checkbox" checked={skipWeekdays.includes(wd)} onChange={() => toggleSkip(wd)} aria-label={`Keep ${label} off`} />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <MultiSelectMenu label="Weekly off — which days should have no topics?" options={WEEKLY_OFF_OPTIONS} selected={skipWeekdays} onToggle={toggleSkip} placeholder="No days off" />
             <small className="field-hint">Sunday is selected by default. Select another day if you want a different day off. You can change this later in Roadmap settings.</small>
           </div>
           {!asNew && <label className="field-label check-row">

@@ -339,3 +339,29 @@
 @media(prefers-reduced-motion:reduce){
   .tcard:hover,.roadmap-item,.progress-fill{transition:none;transform:none}
 }
+
+/* ---------- uniform select-style controls (fix14) ---------- */
+/* One text size/style for every label, input and option in roadmap forms:
+   Create a new roadmap popup, import preview and Roadmap settings. */
+.project-form label,.project-form .when-label,.import-preview .field-label,.import-preview .when-label,.roadmap-settings .field-label,.roadmap-settings .when-label{font-size:14px;font-weight:600;line-height:1.4}
+.project-form input,.project-form select,.project-form textarea,.import-preview .field-label input,.roadmap-settings .field-label input{font-size:14px;font-weight:500;min-height:42px}
+.project-form .field-hint,.import-preview .field-hint,.roadmap-settings .field-hint{font-size:13px;font-weight:400;line-height:1.45}
+.select-menu{position:relative;display:grid;gap:8px}
+.select-menu-button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;font:inherit;font-size:14px;font-weight:500;cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s}
+.select-menu-button:hover{border-color:color-mix(in srgb,var(--green) 55%,var(--line))}
+.select-menu-button.open{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.select-menu-button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.select-menu-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.select-menu-count{flex:none;font-size:13px;font-weight:600;color:var(--green);background:var(--green-soft);border-radius:999px;padding:2px 8px}
+.select-menu-chevron{flex:none;color:var(--muted);transition:transform .15s}
+.select-menu-button.open .select-menu-chevron{transform:rotate(180deg)}
+.select-menu-list{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;max-height:260px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 16px 40px rgba(0,0,0,.16);display:grid;gap:2px}
+.select-menu-option{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:500;cursor:pointer;text-align:left}
+.select-menu-option:hover{background:var(--bg)}
+.select-menu-option.selected{background:var(--green-soft);color:var(--green);font-weight:600}
+.select-menu-option-text{flex:1;min-width:0;display:grid;gap:1px}
+.select-menu-option-text small{color:var(--muted);font-size:13px;font-weight:400;line-height:1.4}
+.select-menu-option.selected .select-menu-option-text small{color:inherit;opacity:.85}
+.select-menu-check{flex:none}
+.select-menu-empty{margin:0;padding:10px;color:var(--muted);font-size:14px}
+@media(max-width:640px){.select-menu-list{max-height:220px}.select-menu-button,.select-menu-option{min-height:44px}}
