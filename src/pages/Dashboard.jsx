@@ -5,8 +5,10 @@ import ProgressBar from "../components/ProgressBar";
 import Button from "../components/Button";
 import PlanGlance from "../components/PlanGlance";
 import { realLogs } from "../components/TaskDetail";
-import { MAX_PLAN_DAYS, changeDuration, isActive, isDayLocked, isRoadmapSlot, priorityOf, setTopicCompleted, topicsOnDay } from "../services/scheduling";
+import { MAX_PLAN_DAYS, changeDuration, isActive, isDayLocked, priorityOf, setTopicCompleted } from "../services/scheduling";
 import RoadmapSlotLine from "../components/RoadmapSlotLine";
+import PendingTopicsBanner from "../components/PendingTopicsBanner.jsx";
+import { linkedRoadmapTopics } from "../services/roadmapLinks.jsx";
 import { hasWork } from "../services/taskWork";
 import { STATE_LABEL, groupOverlaps, minutesOnSelectedDate, resolveTaskStates, scheduleGap, scheduleRange } from "../services/dashboardSchedule";
 import { useNow } from "../hooks/useNow";
@@ -52,7 +54,7 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
   const startTask = task => { patchTask(task, { status: "progress", startedAt: new Date().toISOString(), pausedAt: null }); flash(`Started: ${task.name}`); };
 
   // One shared status decision (also used by the Daily tracker): in progress / not started / next / upcoming / pending / not completed.
-  const slotTopics = useMemo(() => topicsOnDay(state, selectedDay), [state.roadmaps, state.roadmap, state.activeRoadmapId, selectedDay]);
+  const trackerState = state; // renderRow ke andar `state` naam status ke liye use hota hai
   const { states, current: activeTask, next: nextTask } = useMemo(() => resolveTaskStates(tasks, selectedDate, todayDate, nowMin), [tasks, selectedDate, todayDate, nowMin]);
   const allScheduledFinished = tasks.length > 0 && tasks.every(task => task.status === "completed");
   const allTasksResolved = tasks.length > 0 && tasks.every(task => ["completed", "skipped"].includes(task.status));
@@ -109,7 +111,7 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
           {current && <span className="tl-live"><i />{isSelectedToday ? "NOW" : "OVERNIGHT"}</span>}
         </span>
         {t.description && <span className="tl-desc">{t.description}</span>}
-        {isRoadmapSlot(t) && <RoadmapSlotLine topics={slotTopics} onAdd={() => navigate("/roadmap")} />}
+        {(() => { const linked = linkedRoadmapTopics(trackerState, selectedDay, t, tasks); return linked.length ? <RoadmapSlotLine entries={linked} onAdd={() => navigate("/roadmap")} /> : null; })()}
         <span className="tl-foot">
           <span className={`tl-pill st-${state}`}>{state === "completed" && <Check size={11} />}{STATE_LABEL[state]}</span>
           <span className={`tl-timing ${conflict ? "conflict" : ""}`}>{conflict && <TriangleAlert size={12} />}{conflict ? "Overlaps another task" : timing}{logCount > 0 && <span className="tl-logs"><NotebookPen size={11} /> {logCount}</span>}</span>
@@ -146,6 +148,7 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
 
   return <>
     <PageHeader eyebrow="YOUR CAREER WORKSPACE" title="Build skills. Get job ready." description="Stay consistent, build real projects and track your progress." action={<div className="dashboard-date-selector"><button type="button" aria-label="Previous day" disabled={selectedDay <= 1} onClick={() => setSelectedDay(day => Math.max(1, day - 1))}><ChevronLeft size={16}/></button><span className="date-chip"><CalendarDays size={16} />{formatDate(date)}</span><button type="button" aria-label="Next day" disabled={selectedDay >= duration} onClick={() => setSelectedDay(day => Math.min(duration, day + 1))}><ChevronRight size={16}/></button></div>} />
+    <PendingTopicsBanner state={state} update={update} flash={flash} />
 
     {today > duration && <div className="plan-banner"><div><strong>Your {duration}-day plan is complete.</strong><span>{duration < MAX_PLAN_DAYS ? "Extend it to keep your timetable and roadmap going." : `You have reached the ${MAX_PLAN_DAYS}-day maximum. Set a new start date in Settings to begin again.`}</span></div>
       {duration < MAX_PLAN_DAYS ? <Button onClick={() => { const nd = Math.min(MAX_PLAN_DAYS, duration + 30); update(s => changeDuration(s, nd, true)); flash(`Plan extended to ${nd} days.`); }}><Plus size={14} /> Extend by {Math.min(30, MAX_PLAN_DAYS - duration)} days</Button> : <Button variant="secondary" onClick={() => navigate("/settings")}>Open settings</Button>}</div>}

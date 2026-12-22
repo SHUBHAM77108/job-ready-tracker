@@ -27,15 +27,21 @@ export const nextStudyDay = (startDate, day, skipWeekdays) => {
   return d;
 };
 
-const slotOn = (days, day) => (days?.[day]?.tasks || []).find((t) => isActive(t) && isRoadmapSlot(t));
+// A task counts as a roadmap slot if it is the old "Concept study" slot OR its
+// name is one of the tasks this roadmap is connected to (connectedTasks).
+const normName = (n) => String(n || "").trim().toLowerCase().replace(/\s+/g, " ");
+const isSlotTask = (t, connectedNames) =>
+  !!t && !t.topicId && (isRoadmapSlot(t) || (connectedNames || []).some((n) => normName(n) === normName(t.name)));
+const slotOn = (days, day, connectedNames) =>
+  (days?.[day]?.tasks || []).find((t) => isActive(t) && isSlotTask(t, connectedNames));
 
 // Remove topic tasks that duplicate a "Concept study" slot on the same day.
 // Only tasks whose id is in `onlyIds` (newly created) are considered when given.
-function dropSlotDuplicates(days, onlyIds = null, anyTime = false) {
+function dropSlotDuplicates(days, onlyIds = null, anyTime = false, connectedNames = []) {
   const next = { ...days };
   let dropped = 0;
   for (const [d, value] of Object.entries(next)) {
-    const slot = slotOn(next, d);
+    const slot = slotOn(next, d, connectedNames);
     if (!slot) continue;
     const slotRange = taskRange(slot);
     if (!slotRange) continue;
@@ -58,7 +64,7 @@ const taskIds = (days) => {
   return ids;
 };
 
-export function placeNewTopics({ topics, days, duration, roadmapId = null, minutes = 60, skipWeekdays = [], startDate = null }) {
+export function placeNewTopics({ topics, days, duration, roadmapId = null, minutes = 60, skipWeekdays = [], startDate = null, connectedNames = [] }) {
   const placedDay = {};
   const adjusted = topics.map((topic) => {
     const d = Number(topic.day);
@@ -67,7 +73,7 @@ export function placeNewTopics({ topics, days, duration, roadmapId = null, minut
     if (nd !== d) placedDay[topic.id] = nd;
     // Timed topic landing inside the day's Concept study slot: drop its time so the
     // base logic shows it in the slot instead of creating a duplicate task.
-    const slot = slotOn(days, nd);
+    const slot = slotOn(days, nd, connectedNames);
     const start = toMin(topic.start);
     if (slot && start !== null) {
       const slotRange = taskRange(slot);
@@ -82,7 +88,7 @@ export function placeNewTopics({ topics, days, duration, roadmapId = null, minut
   const before = taskIds(days);
   const res = basePlaceNewTopics({ topics: adjusted, days, duration, roadmapId, minutes });
   const createdIds = new Set([...taskIds(res.days)].filter((id) => !before.has(id)));
-  const cleaned = dropSlotDuplicates(res.days, createdIds);
+  const cleaned = dropSlotDuplicates(res.days, createdIds, false, connectedNames);
   return {
     ...res,
     days: cleaned.days,
@@ -92,7 +98,7 @@ export function placeNewTopics({ topics, days, duration, roadmapId = null, minut
   };
 }
 
-export function scheduleTopics({ topics, days, duration, startDay = 1, perDay = 2, minutes = 60, windowStart = "09:00", windowEnd = "21:00", roadmapId = null, skipWeekdays = [], startDate = null }) {
+export function scheduleTopics({ topics, days, duration, startDay = 1, perDay = 2, minutes = 60, windowStart = "09:00", windowEnd = "21:00", roadmapId = null, skipWeekdays = [], startDate = null, connectedNames = [] }) {
   const per = Math.max(1, perDay);
   // Give loose topics explicit study days first (counting only study days), and move
   // explicit topics off weekly off days, then let the base scheduler place the tasks.
@@ -116,7 +122,7 @@ export function scheduleTopics({ topics, days, duration, startDay = 1, perDay = 
   const before = taskIds(days);
   const res = baseScheduleTopics({ topics: adjusted, days, duration, startDay, perDay, minutes, windowStart, windowEnd, roadmapId });
   const createdIds = new Set([...taskIds(res.days)].filter((id) => !before.has(id)));
-  const cleaned = dropSlotDuplicates(res.days, createdIds, true);
+  const cleaned = dropSlotDuplicates(res.days, createdIds, true, connectedNames);
   // Topics whose duplicate task was dropped are shown in the slot on their placed day.
   const placedDay = { ...res.placedDay };
   adjusted.forEach((t) => { if (Number(t.day) >= 1 && !(t.id in placedDay)) placedDay[t.id] = Number(t.day); });
@@ -129,9 +135,9 @@ export function scheduleTopics({ topics, days, duration, startDay = 1, perDay = 
   };
 }
 
-export function retargetTopicTasks(days, assign) {
+export function retargetTopicTasks(days, assign, connectedNames = []) {
   const moved = baseRetargetTopicTasks(days, assign);
-  return dropSlotDuplicates(moved).days;
+  return dropSlotDuplicates(moved, null, false, connectedNames).days;
 }
 
 export function spreadTopicsAcrossDays(topics, { startDay = 1, perDay = 1, duration, skipWeekdays = [], startDate = null }) {

@@ -5,11 +5,14 @@ import Button from "./Button";
 // Preview of an imported CSV/Excel file before anything is saved.
 // For roadmaps it also warns about topics that already exist (same name), so importing the
 // same file twice does not silently create duplicates.
-export default function ImportPreview({ preview, onCancel, onImport, mode = "roadmap", existingTitles = [] }) {
+export default function ImportPreview({ preview, onCancel, onImport, mode = "roadmap", existingTitles = [], taskOptions = [], initialConnected = [] }) {
   const [selected, setSelected] = useState(() => Object.fromEntries(preview.rows.map((r) => [r.id, true])));
   const [name, setName] = useState(preview.fileName.replace(/\.[^.]+$/, ""));
   const [replace, setReplace] = useState(false);
   const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [connected, setConnected] = useState(() => [...(initialConnected || [])]);
+  const toggleConnected = (name) =>
+    setConnected((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
   const rows = preview.rows;
   const existing = useMemo(
     () => new Set((existingTitles || []).map((t) => String(t).trim().toLowerCase())),
@@ -78,6 +81,20 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
             <input type="checkbox" checked={skipDuplicates} disabled={replace} onChange={(e) => setSkipDuplicates(e.target.checked)} />
             {" "}Skip duplicates — jo topics pehle se hain, unhe dobara mat add karo (recommended)
           </label>
+          {taskOptions.length > 0 && (
+            <div className="connect-tasks">
+              <span className="when-label">Connect to task(s) — ye roadmap kin daily tasks ke saath join hai?</span>
+              <div className="skip-days-row" role="group" aria-label="Connect roadmap to tasks">
+                {taskOptions.map((name) => (
+                  <label key={name} className={`skip-day-chip ${connected.includes(name) ? "selected" : ""}`}>
+                    <input type="checkbox" checked={connected.includes(name)} onChange={() => toggleConnected(name)} aria-label={`Connect to ${name}`} />
+                    {name}
+                  </label>
+                ))}
+              </div>
+              <small className="field-hint">Tick kiye hue task ke neeche roz aaj ka topic dikhega. Ek se zyada task tick kar sakte ho — dusre slot mein agla topic dikhega.</small>
+            </div>
+          )}
           <label className="field-label">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
             {" "}Replace all current topics with this file — purane saare topics hat jayenge, sirf file wale rahenge
@@ -92,7 +109,7 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
         <Button
           disabled={mode === "roadmap" && importCount === 0}
-          onClick={() => onImport({ rows: rows.filter((r) => selected[r.id]), name, replace, skipDuplicates })}
+          onClick={() => onImport({ rows: rows.filter((r) => selected[r.id]), name, replace, skipDuplicates, connectedTasks: connected })}
         >
           <Check size={15} /> {mode === "timetable" ? "Continue" : "Import selected"}
         </Button>

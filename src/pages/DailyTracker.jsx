@@ -12,11 +12,13 @@ import WhenPicker, { whenInfo } from "../components/WhenPicker";
 import TaskDetail, { realLogs } from "../components/TaskDetail";
 import StickyNotes from "../components/StickyNotes";
 import RoadmapSlotLine from "../components/RoadmapSlotLine";
+import PendingTopicsBanner from "../components/PendingTopicsBanner.jsx";
+import { linkedRoadmapTopics } from "../services/roadmapLinks.jsx";
 import TaskWorkModal from "../components/TaskWorkModal";
 import { workItemCount } from "../services/taskWork";
 import {
   MAX_PLAN_DAYS, changeDuration, clusterTasks, findConflicts, isActive, isDayLocked, overlapKind, overlapText,
-  isRoadmapSlot, priorityOf, setTopicCompleted, timeLabel, topicsOnDay,
+  priorityOf, setTopicCompleted, timeLabel,
 } from "../services/scheduling";
 import { STATE_LABEL, resolveTaskStates } from "../services/dashboardSchedule";
 import { useNow } from "../hooks/useNow";
@@ -59,7 +61,6 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const todayDate = localDateString(clock);
   const nowMin = clock.getHours() * 60 + clock.getMinutes();
   const { states, current: currentTask, next: nextTask } = useMemo(() => resolveTaskStates(tasks, date, todayDate, nowMin), [tasks, date, todayDate, nowMin]);
-  const slotTopics = useMemo(() => topicsOnDay(state, selectedDay), [state.roadmaps, state.roadmap, state.activeRoadmapId, selectedDay]);
   const viewOf = task => states.get(task.id) || task.status || "upcoming";
   const roadmapTasks = tasks.filter(t => sourceOf(t) === "roadmap");
   // A brand-new account has nothing yet: show a clear starting point instead of an empty "Day 1 of N" calendar.
@@ -235,7 +236,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
             {logs.length > 0 && <span className="log-chip"><NotebookPen size={12} /> {logs.length} log{logs.length === 1 ? "" : "s"}{minutes > 0 ? ` · ${minutes} min` : ""}</span>}
           </div>
           {task.description && <p>{task.description}</p>}
-          {isRoadmapSlot(task) && <RoadmapSlotLine topics={slotTopics} onAdd={() => navigate("/roadmap")} />}
+          {(() => { const linked = linkedRoadmapTopics(state, selectedDay, task, tasks); return linked.length ? <RoadmapSlotLine entries={linked} onAdd={() => navigate("/roadmap")} /> : null; })()}
         </div>
         <div className="tcard-actions">
           {!isDone && st !== "progress" && <Button onClick={guard(() => status(task.id, "progress"))}><Play size={13} /> Start</Button>}
@@ -252,6 +253,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
 
   return <>
     <PageHeader eyebrow="DAILY WORKSPACE" title="Daily tracker" description="Open any day to look around. Tasks can be worked on for today and past days; future days unlock when you ask." />
+    <PendingTopicsBanner state={state} update={update} flash={flash} />
 
     {!hasAnyData ? <section className="panel daily-empty">
       <div className="empty-icon"><CalendarDays size={26} /></div>
