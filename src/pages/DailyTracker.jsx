@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Lock, NotebookPen,
-  FileSpreadsheet, Paperclip, Pencil, Play, Plus, Repeat, Save, Star, Trash2,
+  FileSpreadsheet, MoreVertical, Paperclip, Pencil, Play, Plus, Repeat, Save, Star, Trash2,
 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Button from "../components/Button";
@@ -45,6 +45,15 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const [conflict, setConflict] = useState(null);   // {destination, hits, task}
   const [pick, setPick] = useState("none");         // which clashing task gets priority
   const [unlockAsk, setUnlockAsk] = useState(null); // {run}
+  const [openMenu, setOpenMenu] = useState(null);   // task id whose "..." menu is open
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = e => { if (!e.target.closest?.(".tmenu-wrap")) setOpenMenu(null); };
+    const esc = e => { if (e.key === "Escape") setOpenMenu(null); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc); };
+  }, [openMenu]);
 
   const startDate = state.settings.startDate;
   const duration = Number(state.settings.durationDays) || 60;
@@ -242,10 +251,16 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
           {!isDone && st !== "progress" && <Button onClick={guard(() => status(task.id, "progress"))}><Play size={13} /> Start</Button>}
           {!isDone && st === "progress" && <Button onClick={guard(() => status(task.id, "completed"))}><Check size={13} /> {src === "roadmap" ? "Learned" : "Done"}</Button>}
           {!isDone && <Button variant="secondary" onClick={guard(() => pauseResume(task))} aria-label={st === "paused" ? "Resume" : "Pause"}>{st === "paused" ? <Play size={13} /> : <Clock3 size={13} />}<span className="hide-sm"> {st === "paused" ? "Resume" : "Pause"}</span></Button>}
-          <Button variant="secondary" onClick={guard(() => setWorkFor(task.id))} aria-label="Add notes, resources and images" title="Notes, resources & images"><Paperclip size={13} /><span className="hide-sm"> Notes</span></Button>
-          <Button variant="secondary" onClick={() => { setAdding(false); setEditing({ ...task }); }} aria-label="Edit task"><Pencil size={13} /></Button>
-          <Button variant="secondary" aria-label="Delete task" title="Delete task" onClick={() => deleteTask(task)}><Trash2 size={13} /></Button>
           <select aria-label={`Change ${task.name} status`} value={selectValue} onChange={e => guard(status)(task.id, e.target.value)}>{STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{v === "upcoming" ? upcomingLabel : l}</option>)}{selectValue === "ready" && <option value="ready">Ready</option>}</select>
+          <div className="tmenu-wrap">
+            <Button variant="secondary" className="tmenu-btn" aria-haspopup="menu" aria-expanded={openMenu === task.id} aria-label={`More actions for ${task.name}`} title="More actions" onClick={() => setOpenMenu(openMenu === task.id ? null : task.id)}><MoreVertical size={15} /></Button>
+            {openMenu === task.id && <div className="tmenu" role="menu">
+              <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); guard(() => setWorkFor(task.id))(); }}><Paperclip size={14} /> Notes, resources & images</button>
+              <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setDetail(task.id); }}><NotebookPen size={14} /> Details & work log</button>
+              <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setAdding(false); setEditing({ ...task }); }}><Pencil size={14} /> Edit task</button>
+              <button type="button" role="menuitem" className="danger" onClick={() => { setOpenMenu(null); deleteTask(task); }}><Trash2 size={14} /> Delete task</button>
+            </div>}
+          </div>
         </div>
       </div>
     </article>;
