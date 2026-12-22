@@ -58,6 +58,7 @@ export default function App() {
  const [toast,setToast]=useState(null);
  const [themeMode,setThemeMode]=useState(()=>{try{const saved=localStorage.getItem("job-ready-theme");return ["system","light","dark"].includes(saved)?saved:"system";}catch{return "system";}});
  const [systemDark,setSystemDark]=useState(()=>window.matchMedia?.("(prefers-color-scheme: dark)").matches||false);
+ const [backupDismissed,setBackupDismissed]=useState(()=>{try{return Date.now()-Number(localStorage.getItem("job-ready-backup-reminder-dismissed")||0)<7*86400000;}catch{return false;}});
  const dark=themeMode==="system"?systemDark:themeMode==="dark";
  const setDark=value=>setThemeMode(value?"dark":"light");
  const location=useLocation(),navigate=useNavigate();
@@ -79,7 +80,6 @@ export default function App() {
  const routeTitle=titleMap[location.pathname]||"Workspace";
  const bellOn=remindersActive(state.settings);
  const sizeKB=stateSizeKB(state);
- const [backupDismissed,setBackupDismissed]=useState(()=>{try{return Date.now()-Number(localStorage.getItem("job-ready-backup-reminder-dismissed")||0)<7*86400000;}catch{return false;}});
  const lastExport=(()=>{try{return Number(localStorage.getItem("job-ready-last-export")||0);}catch{return 0;}})();
  const backupDue=!backupDismissed&&(!lastExport||Date.now()-lastExport>7*86400000);
  const dismissBackup=()=>{try{localStorage.setItem("job-ready-backup-reminder-dismissed",String(Date.now()));}catch{}setBackupDismissed(true);};
