@@ -5,12 +5,24 @@ import Button from "./Button";
 // Preview of an imported CSV/Excel file before anything is saved.
 // For roadmaps it also warns about topics that already exist (same name), so importing the
 // same file twice does not silently create duplicates.
-export default function ImportPreview({ preview, onCancel, onImport, mode = "roadmap", existingTitles = [], taskOptions = [], initialConnected = [] }) {
+export default function ImportPreview({ preview, onCancel, onImport, mode = "roadmap", existingTitles = [], taskOptions = [], initialConnected = [], initialSkipWeekdays = [0] }) {
   const [selected, setSelected] = useState(() => Object.fromEntries(preview.rows.map((r) => [r.id, true])));
   const [name, setName] = useState(preview.fileName.replace(/\.[^.]+$/, ""));
   const [replace, setReplace] = useState(false);
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [connected, setConnected] = useState(() => [...(initialConnected || [])]);
+  const [skipWeekdays, setSkipWeekdays] = useState(() => [...(initialSkipWeekdays?.length ? initialSkipWeekdays : [0])]);
+  const [formError, setFormError] = useState("");
+  const WEEKDAYS = [[1,"Mon"],[2,"Tue"],[3,"Wed"],[4,"Thu"],[5,"Fri"],[6,"Sat"],[0,"Sun"]];
+  const toggleSkip = (wd) => setSkipWeekdays((list) => (list.includes(wd) ? list.filter((d) => d !== wd) : [...list, wd]));
+  const submit = () => {
+    if (mode === "roadmap") {
+      if (!name.trim()) { setFormError("Roadmap ka naam likho — jaise JavaScript Roadmap ya English Speaking."); return; }
+      if (taskOptions.length && !connected.length) { setFormError("Kam se kam ek task select karo — ye roadmap kis daily task ke saath connect hoga? Bina task select kiye upload nahi hoga, kyunki phir aaj ka topic Daily tracker mein nahi dikhega."); return; }
+    }
+    setFormError("");
+    onImport({ rows: rows.filter((r) => selected[r.id]), name: name.trim(), replace, skipDuplicates, connectedTasks: connected, skipWeekdays });
+  };
   const toggleConnected = (name) =>
     setConnected((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
   const rows = preview.rows;
@@ -35,8 +47,9 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
       </div>
 
       <label className="field-label">
-        Name for this {mode === "roadmap" ? "roadmap" : "timetable"}
-        <input value={name} onChange={(e) => setName(e.target.value)} aria-label={`Name for this ${mode}`} />
+        {mode === "roadmap" ? "Roadmap ka naam *" : "Name for this timetable"}
+        <input value={name} onChange={(e) => { setName(e.target.value); setFormError(""); }} placeholder="e.g. JavaScript Roadmap" aria-label={`Name for this ${mode}`} />
+        {mode === "roadmap" && <small className="field-hint">File ke naam se suggestion bhara hai — chaaho to apna naam likh do. Baad mein Roadmap settings se badal bhi sakte ho.</small>}
       </label>
 
       {mode === "roadmap" && duplicateCount > 0 && !replace && (
@@ -92,9 +105,21 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
                   </label>
                 ))}
               </div>
-              <small className="field-hint">Tick kiye hue task ke neeche roz aaj ka topic dikhega. Ek se zyada task tick kar sakte ho — dusre slot mein agla topic dikhega.</small>
+              <small className="field-hint">Kam se kam ek task select karna zaroori hai. Tick kiye hue task ke neeche roz aaj ka topic dikhega. Ek se zyada task tick kar sakte ho — dusre slot mein agla topic dikhega.</small>
             </div>
           )}
+          <div className="connect-tasks">
+            <span className="when-label">Weekly off — kin dinon par topic nahi lagega?</span>
+            <div className="skip-days-row" role="group" aria-label="Weekly off days">
+              {WEEKDAYS.map(([wd, label]) => (
+                <label key={wd} className={`skip-day-chip ${skipWeekdays.includes(wd) ? "selected" : ""}`}>
+                  <input type="checkbox" checked={skipWeekdays.includes(wd)} onChange={() => toggleSkip(wd)} aria-label={`${label} off rakho`} />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <small className="field-hint">Sunday pehle se tick hai. Koi aur din off rakhna ho to woh tick karo. Baad mein Roadmap settings se badal bhi sakte ho.</small>
+          </div>
           <label className="field-label">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
             {" "}Replace all current topics with this file — purane saare topics hat jayenge, sirf file wale rahenge
@@ -102,6 +127,7 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
         </>
       )}
 
+      {formError && <div className="error-box" role="alert">{formError}</div>}
       <div className="form-actions">
         <span className="muted-text">
           {count} rows selected{mode === "roadmap" && importCount !== count ? ` · ${importCount} import honge` : ""}
@@ -109,7 +135,7 @@ export default function ImportPreview({ preview, onCancel, onImport, mode = "roa
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
         <Button
           disabled={mode === "roadmap" && importCount === 0}
-          onClick={() => onImport({ rows: rows.filter((r) => selected[r.id]), name, replace, skipDuplicates, connectedTasks: connected })}
+          onClick={submit}
         >
           <Check size={15} /> {mode === "timetable" ? "Continue" : "Import selected"}
         </Button>

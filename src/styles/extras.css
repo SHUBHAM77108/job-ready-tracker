@@ -148,3 +148,8 @@
   .pending-banner-actions .button{flex:1 1 100%;justify-content:center}
   .pending-topic-list li{flex-wrap:wrap}
 }
+
+.roadmap-settings{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.roadmap-name-edit{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.roadmap-name-edit .field-label{flex:1 1 220px}
+@media (max-width:640px){.roadmap-name-edit{flex-direction:column;align-items:stretch}.roadmap-settings{padding:12px}}
