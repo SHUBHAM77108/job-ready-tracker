@@ -296,9 +296,11 @@
 .roadmap-list{display:grid;gap:4px}
 .roadmap-item{display:flex;align-items:center;gap:6px;min-height:54px;padding:10px 12px;margin:0;border:1px solid transparent;border-radius:12px;transition:background .15s,border-color .15s}
 .roadmap-item:hover{background:var(--bg);border-color:var(--line)}
-.roadmap-topic-main{display:flex;align-items:center;gap:11px;cursor:pointer}
-.roadmap-topic-main input[type="checkbox"]{flex:none;width:19px;height:19px;margin:0;accent-color:var(--green);cursor:pointer}
-.topic-number{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--bg);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:800}
+.roadmap-topic-main{display:flex;align-items:center;gap:11px;flex:1;min-width:0}
+.topic-number{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--bg);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:800}
+button.topic-toggle{cursor:pointer;padding:0;font:inherit;transition:background .15s,border-color .15s,color .15s}
+button.topic-toggle:hover{border-color:var(--green);color:var(--green)}
+button.topic-toggle:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .roadmap-topic-main strong{display:block;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
 .roadmap-topic-main small{display:block;margin-top:2px;font-size:12.5px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 .roadmap-item.is-today{background:var(--surface);border-color:color-mix(in srgb,var(--green) 45%,var(--line));box-shadow:0 4px 16px -10px color-mix(in srgb,var(--green) 55%,transparent)}
@@ -526,3 +528,103 @@
 .topic-tools .topic-search input{padding-left:42px!important;padding-right:40px!important;box-sizing:border-box}
 .topic-tools .topic-search-clear{right:7px;top:50%;transform:translateY(-50%)}
 @media (max-width:640px){.roadmap-head-actions{margin-left:0;width:100%}.roadmap-head-actions .button{flex:1 1 auto;justify-content:center}}
+
+
+/* ---------- special note form + one/multiple-day topic picker (fix23) ---------- */
+/* New special note: every label/input one size, matching the roadmap forms. */
+.sn-form{gap:16px}
+.sn-form .when-label,.sn-form .sn-field{font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)}
+.sn-field{display:grid;gap:6px;min-width:0}
+.sn-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px;align-items:start}
+.sn-form .sn-field input,.sn-form .sn-field textarea{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:500;line-height:1.5;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+.sn-form .sn-field textarea{min-height:180px;resize:vertical}
+.sn-form .sn-field input::placeholder,.sn-form .sn-field textarea::placeholder{color:var(--muted);font-weight:400}
+.sn-form .sn-field input:focus,.sn-form .sn-field textarea:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.sn-field-hint{font-size:13px;font-weight:400;line-height:1.45;color:var(--muted)}
+.sn-form .select-menu{gap:6px}
+.sn-form .select-menu-button{min-height:42px;border-radius:12px}
+.sn-hide-row{display:flex;align-items:center;gap:11px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer;transition:border-color .15s,background .15s}
+.sn-hide-row:hover{border-color:color-mix(in srgb,var(--green) 45%,var(--line))}
+.sn-hide-row input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--green);cursor:pointer}
+.sn-hide-copy{display:grid;gap:1px;min-width:0}
+.sn-hide-copy strong{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+.sn-hide-copy small{font-size:13px;line-height:1.45;color:var(--muted)}
+.sn-form .sn-image-preview img{border-radius:12px}
+.sn-form .form-actions .button{min-height:44px}
+@media(max-width:640px){
+  .sn-field-row{grid-template-columns:minmax(0,1fr)}
+  .sn-form .sn-field input,.sn-form .select-menu-button{min-height:44px}
+  .sn-form .form-actions .button{flex:1 1 auto;justify-content:center}
+}
+
+/* Add topic: One day / Multiple days segmented choice + repeat pattern. */
+.when-topic{display:grid;gap:12px}
+.when-topic .when-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
+.when-topic .when-seg button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.when-topic .when-seg button:hover{color:var(--ink)}
+.when-topic .when-seg button.on{background:var(--green);color:var(--surface);box-shadow:0 4px 12px -6px rgba(0,0,0,.5)}
+.when-topic .when-seg button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.when-topic .when-date{display:grid;gap:6px;font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)}
+.when-topic .when-date input,.when-topic .when-date select{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:500;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+.when-topic .when-date input:focus,.when-topic .when-date select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.when-topic .when-hint{font-size:13px;line-height:1.45;color:var(--muted)}
+.when-topic .when-hint.bad{color:var(--danger)}
+.when-days{display:flex;flex-wrap:wrap;gap:7px}
+.when-days button{min-height:40px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.when-days button:hover{border-color:color-mix(in srgb,var(--green) 55%,var(--line));color:var(--ink)}
+.when-days button.on{border-color:var(--green);background:var(--green-soft);color:var(--green)}
+.when-days button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.repeat-badge{margin-right:6px}
+@media(max-width:640px){
+  .when-topic .when-seg button{min-height:44px}
+  .when-topic .when-date input,.when-topic .when-date select{min-height:44px}
+  .when-days button{min-height:44px;flex:1 1 auto}
+}
+
+/* fix24: New roadmap section saaf layout */
+.roadmap-tools{padding:18px}
+.roadmap-tools-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.roadmap-tools-head .tool-copy{display:flex;align-items:center;gap:12px;min-width:0}
+.roadmap-tools-head h2{margin:0;font-size:19px}
+.roadmap-tools-head p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.roadmap-tools-head .button{min-height:44px;padding:0 20px;font-size:15px;font-weight:800;flex:none}
+.roadmap-tools .roadmap-switcher{margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.roadmap-chip-name{font-weight:800}
+.roadmap-chip-open{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:var(--green);color:#06281a;border-radius:99px;padding:2px 8px}
+.roadmap-tools-hint{margin:14px 0 0;font-size:13px;line-height:1.55}
+.new-roadmap-file{display:grid;gap:8px;padding:14px;border:1.5px dashed color-mix(in srgb,var(--green) 45%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--green) 6%,transparent)}
+.new-roadmap-file .file-button{justify-content:center;min-height:44px;font-weight:800}
+.new-roadmap-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-top:4px}
+.new-roadmap-or::before,.new-roadmap-or::after{content:"";flex:1;height:1px;background:var(--line)}
+@media(max-width:640px){.roadmap-tools-head .button{flex:1 1 100%;justify-content:center}.roadmap-switch-item{flex:1 1 100%}.roadmap-switch-chip{flex:1;justify-content:flex-start}}
+
+/* fix26: one timetable flow (create/update table pop-up) + shared Add task */
+.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tt-flow-panel{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.tt-flow-copy{flex:1 1 320px;min-width:0;display:grid;gap:3px}
+.tt-flow-copy strong{font-size:16px}
+.tt-flow-copy span{color:var(--muted);font-size:13.5px;line-height:1.5}
+.tt-flow-panel .button{min-height:44px;padding:0 18px;font-weight:800}
+.tt-flow-panel .error-box{flex:1 1 100%}
+.tt-editor{display:grid;gap:14px}
+.tt-editor-top{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.tt-name-field{flex:1 1 240px}
+.tt-upload-btn{min-height:44px;cursor:pointer;font-weight:800}
+.tt-editor .field-hint{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tt-editor-table{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:14px}
+.tt-editor-table table{width:100%;border-collapse:collapse;min-width:640px}
+.tt-editor-table th{position:sticky;top:0;background:var(--surface);text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:10px 8px;border-bottom:1px solid var(--line);z-index:1}
+.tt-editor-table td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tt-editor-table input{width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;box-sizing:border-box}
+.tt-editor-table input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.tt-editor-table input[type="time"]{min-width:112px}
+.tt-day-input{min-width:92px}
+.tt-row-num{color:var(--muted);font-weight:700;text-align:center}
+.tt-editor-days{display:grid;gap:12px;padding-top:4px;border-top:1px solid var(--line)}
+.tt-update-warning{display:flex;gap:10px;align-items:flex-start}
+.tt-update-warning p{margin:4px 0 0;line-height:1.5}
+@media(max-width:640px){
+  .tt-flow-panel .button,.tt-upload-btn{flex:1 1 100%;justify-content:center}
+  .tt-editor-table{max-height:52vh}
+  .header-actions .button{flex:1 1 auto;justify-content:center}
+}

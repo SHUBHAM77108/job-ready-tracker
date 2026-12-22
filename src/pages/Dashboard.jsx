@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, FolderKanban, Lock, NotebookPen, Play, Plus, Repeat, Star, TriangleAlert } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import ProgressBar from "../components/ProgressBar";
@@ -8,6 +8,7 @@ import { realLogs } from "../components/TaskDetail";
 import { MAX_PLAN_DAYS, changeDuration, isActive, isDayLocked, priorityOf, setTopicCompleted } from "../services/scheduling";
 import RoadmapSlotLine from "../components/RoadmapSlotLine";
 import PendingTopicsBanner from "../components/PendingTopicsBanner.jsx";
+import AddTaskModal from "../components/AddTaskModal.jsx";
 import StreakCalendar from "../components/StreakCalendar.jsx";
 import { linkedRoadmapTopics } from "../services/roadmapLinks.jsx";
 import { hasWork } from "../services/taskWork";
@@ -25,6 +26,7 @@ const durationLabel = minutes => minutes >= 60 ? `${Math.floor(minutes / 60)} hr
 export default function Dashboard({ state, update, flash, selectedDay, setSelectedDay, navigate }) {
   const clock = useNow();
   const scheduleRef = useRef(null);
+  const [addOpen, setAddOpen] = useState(false);   // shared Add task pop-up
   const listRef = useRef(null);
   const autoFocused = useRef(null);
   const startDate = state.settings.startDate;
@@ -169,7 +171,7 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
 
     <div className="dashboard-grid">
       <section className="panel" ref={scheduleRef}>
-        <div className="panel-heading"><div><h2>Selected day's schedule</h2><p>{isSelectedToday ? "Today" : `Day ${selectedDay} · ${formatDate(date)}`} · {tasks.length} task{tasks.length === 1 ? "" : "s"}</p></div><button className="link-button" onClick={open}>Open tracker <ChevronRight size={15} /></button></div>
+        <div className="panel-heading"><div><h2>Selected day's schedule</h2><p>{isSelectedToday ? "Today" : `Day ${selectedDay} · ${formatDate(date)}`} · {tasks.length} task{tasks.length === 1 ? "" : "s"}</p></div><div className="header-actions"><Button variant="secondary" onClick={() => setAddOpen(true)}><Plus size={14} /> Add task</Button><button className="link-button" onClick={open}>Open tracker <ChevronRight size={15} /></button></div></div>
         {locked && <div className="lock-note"><Lock size={14} /> This day is in the future and locked. You can unlock it in the Daily tracker.</div>}
         {tasks.length ? <><div className="sched-scroll" ref={listRef}><div className="tl-list">
           {timelineEntries.map((entry, index) => {
@@ -182,7 +184,7 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
             const rows = visibleTasks.map(task => { rowCount++; return renderRow(task, entry.group); });
             return <div className="tl-group" key={`group-${index}`}>{entry.conflict && <div className="tl-row tl-label"><span className="tl-time" /><span className="tl-rail" aria-hidden="true" /><span className="tl-label-text"><TriangleAlert size={12} /> Schedule conflict · overlapping task times</span></div>}{rows}</div>;
           })}
-        </div></div>{tasks.length > MAX_ROWS && <button type="button" className="show-all" onClick={open}>View all {tasks.length} tasks in Daily tracker <ChevronRight size={14} /></button>}</> : <div className="empty-state small"><h3>No tasks for this day</h3><p>Add tasks in Daily Tracker or import a timetable.</p><Button onClick={() => navigate("/daily")}>Open daily tracker</Button></div>}
+        </div></div>{tasks.length > MAX_ROWS && <button type="button" className="show-all" onClick={open}>View all {tasks.length} tasks in Daily tracker <ChevronRight size={14} /></button>}</> : <div className="empty-state small"><h3>No tasks for this day</h3><p>Add a task here, or create a timetable.</p><Button onClick={() => setAddOpen(true)}><Plus size={14} /> Add task</Button></div>}
       </section>
 
       <div className="dashboard-side">
@@ -196,11 +198,12 @@ export default function Dashboard({ state, update, flash, selectedDay, setSelect
         <div className="quick-actions">
           <button onClick={() => navigate("/roadmap")}><BookOpen size={17} /> Edit personal roadmap <ChevronRight size={15} /></button>
           <button onClick={() => navigate("/projects")}><FolderKanban size={17} /> Manage projects <ChevronRight size={15} /></button>
-          <button onClick={() => navigate("/resources")}><CalendarDays size={17} /> Import timetable <ChevronRight size={15} /></button>
+          <button onClick={() => navigate("/resources")}><CalendarDays size={17} /> Timetable & resources <ChevronRight size={15} /></button>
         </div>
       </section>
       </div>
     </div>
+    {addOpen && <AddTaskModal state={state} update={update} flash={flash} initialDay={selectedDay} onClose={() => setAddOpen(false)} />}
   </>;
 }
 function Stat({ icon: Icon, label, value, helper, tone = "" }) { return <article className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={19} /></div><div className="stat-copy"><span>{label}</span><strong>{value}</strong><small>{helper}</small></div></article>; }

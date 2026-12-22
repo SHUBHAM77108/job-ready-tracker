@@ -8,7 +8,7 @@ import PageHeader from "../components/PageHeader";
 import Button from "../components/Button";
 import Modal from "../components/Modal";
 import ConflictDialog from "../components/ConflictDialog";
-import WhenPicker, { whenInfo } from "../components/WhenPicker";
+import AddTaskModal from "../components/AddTaskModal.jsx";
 import TaskDetail, { realLogs } from "../components/TaskDetail";
 import StickyNotes from "../components/StickyNotes";
 import RoadmapSlotLine from "../components/RoadmapSlotLine";
@@ -24,7 +24,7 @@ import {
 } from "../services/scheduling";
 import { STATE_LABEL, resolveTaskStates } from "../services/dashboardSchedule";
 import { useNow } from "../hooks/useNow";
-import { dayDate, formatDate, localDateString, makeId, pct, roadmapDayForDate } from "../utils/dates";
+import { dayDate, formatDate, localDateString, pct, roadmapDayForDate } from "../utils/dates";
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const STATUS_OPTIONS = [["upcoming", "Upcoming"], ["progress", "In progress"], ["paused", "Paused"], ["completed", "Completed"], ["pending", "Pending"], ["missed", "Not completed"], ["skipped", "Skipped"]];
@@ -32,15 +32,12 @@ const asDate = (ds) => new Date(`${ds}T00:00:00`);
 const longDate = (ds) => asDate(ds).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const weekdayShort = (ds) => asDate(ds).toLocaleDateString("en-IN", { weekday: "short" });
 const monthShort = (ds) => asDate(ds).toLocaleDateString("en-IN", { month: "short" });
-const blankTask = () => ({ id: makeId(), name: "", description: "", start: "09:00", end: "10:00", status: "upcoming", workLogs: [], required: true, priority: "normal" });
 const sourceOf = (t) => (t.source === "roadmap" || t.topicId) ? "roadmap" : t.scheduleId ? "timetable" : "manual";
 
 export default function DailyTracker({ state, update, selectedDay, setSelectedDay, flash }) {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(null);
-  const [adding, setAdding] = useState(false);
-  const [repeat, setRepeat] = useState("once");           // once = one date, every = that date through the end of the plan
-  const [targetDate, setTargetDate] = useState(() => dayDate(state.settings.startDate, selectedDay));
+  const [addOpen, setAddOpen] = useState(false);   // shared Add task pop-up (same on every page)
   const [repeatDelete, setRepeatDelete] = useState(null);   // repeating task the user is deleting
   const [detail, setDetail] = useState(null);
   const [workFor, setWorkFor] = useState(null);   // task whose "Notes & resources" pop-up is open
@@ -174,9 +171,8 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
     flash(`${ids.size} task${ids.size === 1 ? "" : "s"} marked pending`);
   };
 
-  /* ---------- add / edit with clash check ---------- */
-  const closeEdit = () => { setEditing(null); setAdding(false); };
-  const openAdd = d => { setAdding(true); setRepeat("once"); setTargetDate(dayDate(startDate, clamp(d, 1, duration))); setEditing(blankTask()); };
+  /* ---------- edit with clash check (adding uses the shared AddTaskModal) ---------- */
+  const closeEdit = () => setEditing(null);
   const commitTask = (task, destination, choice = "none", hits = []) => {
     update(s => {
       let list = s.days[destination]?.tasks || [];
@@ -186,45 +182,21 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
         list = list.map(t => involved.has(t.id) ? { ...t, priority: t.id === choice ? "high" : (priorityOf(t) === "high" ? "normal" : t.priority) } : t);
         finalTask = { ...task, priority: choice === "new" ? "high" : (priorityOf(task) === "high" ? "normal" : (task.priority || "normal")) };
       }
-      const nextList = adding ? [...list, finalTask] : list.map(t => t.id === finalTask.id ? finalTask : t);
-      return { ...s, days: { ...s.days, [destination]: { ...(s.days[destination] || {}), tasks: nextList } } };
+      return { ...s, days: { ...s.days, [destination]: { ...(s.days[destination] || {}), tasks: list.map(t => t.id === finalTask.id ? finalTask : t) } } };
     });
     closeEdit(); setConflict(null); setPick("none");
-    flash(adding ? `Task added on ${formatDate(dayDate(startDate, destination))}` : "Task updated");
-  };
-  // "Every day": one copy per day from the chosen date to the end of the plan, all sharing a repeatId so they can be removed together.
-  const addEveryDay = (task, fromDay) => {
-    const repeatId = makeId();
-    let overlaps = 0;
-    for (let d = fromDay; d <= duration; d++) if (findConflicts(state.days[d]?.tasks || [], task).length) overlaps++;
-    update(s => {
-      const days = { ...s.days };
-      for (let d = fromDay; d <= duration; d++) {
-        const old = days[d] || { tasks: [] };
-        days[d] = { ...old, tasks: [...(old.tasks || []), { ...task, id: makeId(), repeatId, status: "upcoming", workLogs: [] }] };
-      }
-      return { ...s, days };
-    });
-    closeEdit();
-    flash(`Task added every day: ${duration - fromDay + 1} days (${formatDate(dayDate(startDate, fromDay))} to ${formatDate(dayDate(startDate, duration))}).${overlaps ? ` ${overlaps} day${overlaps === 1 ? " has" : "s have"} overlapping times.` : ""}`);
+    flash("Task updated");
   };
   const saveTask = e => {
     e.preventDefault();
     const task = { ...editing, name: editing.name.trim(), workLogs: (editing.workLogs || []).filter(l => l.note?.trim() || l.url?.trim() || Number(l.minutes) > 0) };
     if (!task.name) return;
-    let destination = selectedDay;
-    if (adding) {
-      const info = whenInfo({ startDate, duration, mode: repeat, date: targetDate });
-      if (!info.valid) { flash(`Pick a date between ${formatDate(info.planStart)} and ${formatDate(info.planEnd)}.`); return; }
-      if (repeat === "every") { addEveryDay(task, info.day); return; }
-      destination = info.day;
-    }
-    const existing = state.days[destination]?.tasks || [];
+    const existing = state.days[selectedDay]?.tasks || [];
     const original = existing.find(t => t.id === task.id);
-    const timeChanged = adding || !original || original.start !== task.start || original.end !== task.end;
+    const timeChanged = !original || original.start !== task.start || original.end !== task.end;
     const hits = timeChanged ? findConflicts(existing, task) : [];
-    if (hits.length) { setPick("none"); setConflict({ destination, hits, task }); return; }
-    commitTask(task, destination);
+    if (hits.length) { setPick("none"); setConflict({ destination: selectedDay, hits, task }); return; }
+    commitTask(task, selectedDay);
   };
 
   /* ---------- navigation (always free) ---------- */
@@ -288,7 +260,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
             {openMenu === task.id && <div className="tmenu" role="menu">
               <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); guard(() => setWorkFor(task.id))(); }}><Paperclip size={14} /> Notes, resources & images</button>
               <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setDetail(task.id); }}><NotebookPen size={14} /> Details & work log</button>
-              <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setAdding(false); setEditing({ ...task }); }}><Pencil size={14} /> Edit task</button>
+              <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setEditing({ ...task }); }}><Pencil size={14} /> Edit task</button>
               <button type="button" role="menuitem" className="danger" onClick={() => { setOpenMenu(null); deleteTask(task); }}><Trash2 size={14} /> Delete task</button>
             </div>}
           </div>
@@ -306,7 +278,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
       <h2>Nothing here yet</h2>
       <p>Your Daily tracker fills up with your own tasks. Pick a starting point — nothing is pre-filled.</p>
       <div className="daily-empty-actions">
-        <Button onClick={() => { openAdd(today); }}><Plus size={15} /> Add your first task</Button>
+        <Button onClick={() => setAddOpen(true)}><Plus size={15} /> Add your first task</Button>
         <Button variant="secondary" onClick={() => navigate("/resources")}><FileSpreadsheet size={15} /> Import a timetable</Button>
         <Button variant="secondary" onClick={() => navigate("/roadmap")}><BookOpen size={15} /> Build a roadmap</Button>
       </div>
@@ -350,7 +322,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
             <p>{longDate(date)}</p>
             <div className="tasks-chips"><span className="chip ok"><Check size={12} /> {done} done</span><span className="chip">{openTasks} left</span>{requiredTasks.length > 0 && <span className="chip">{requiredDone}/{requiredTasks.length} required</span>}</div>
           </div>
-          <Button onClick={() => { openAdd(selectedDay); }}><Plus size={15} /> Add task</Button>
+          <Button onClick={() => setAddOpen(true)}><Plus size={15} /> Add task</Button>
         </div>
         {tasks.length ? clusterTasks(tasks).map((group, gi) => {
           const clash = group.filter(isActive).length > 1;
@@ -388,9 +360,9 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
 
     </>}
 
-    {editing && <Modal title={adding ? "Add task" : "Edit task / work log"} subtitle={adding ? "Pick a date, or repeat the task every day." : "Changes apply to this day only."} onClose={closeEdit} size="lg">
+    {addOpen && <AddTaskModal state={state} update={update} flash={flash} initialDay={selectedDay} onClose={() => setAddOpen(false)} />}
+    {editing && <Modal title="Edit task / work log" subtitle="Changes apply to this day only." onClose={closeEdit} size="lg">
       <form className="project-form" onSubmit={saveTask}>
-        {adding && <WhenPicker mode={repeat} onMode={setRepeat} date={targetDate} onDate={setTargetDate} startDate={startDate} duration={duration} />}
         <label>Task name *<input required value={editing.name || ""} onChange={e => setEditing({ ...editing, name: e.target.value })} /></label>
         <label>Description<textarea value={editing.description || ""} onChange={e => setEditing({ ...editing, description: e.target.value })} /></label>
         <div className="form-two"><label>Start time<input type="time" value={editing.start || ""} onChange={e => setEditing({ ...editing, start: e.target.value })} /></label><label>End time<input type="time" value={editing.end || ""} onChange={e => setEditing({ ...editing, end: e.target.value })} /></label></div>
@@ -416,7 +388,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
       </div>
     </Modal>}
 
-    {detailTask && <TaskDetail task={withSharedLinks(detailTask)} state={state} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onClose={() => setDetail(null)} onEdit={() => { setAdding(false); setEditing({ ...detailTask }); setDetail(null); }} onWork={guard(() => { setWorkFor(detailTask.id); setDetail(null); })} />}
+    {detailTask && <TaskDetail task={withSharedLinks(detailTask)} state={state} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onClose={() => setDetail(null)} onEdit={() => { setEditing({ ...detailTask }); setDetail(null); }} onWork={guard(() => { setWorkFor(detailTask.id); setDetail(null); })} />}
     {resourcesTask && <TaskResourcesModal task={withSharedLinks(resourcesTask)} dateLabel="Shown on this task every day" onSaveLinks={links => saveResourceLinks(resourcesTask, links)} onClose={() => setResourcesFor(null)} />}
     {workTask && <TaskWorkModal task={withSharedLinks(workTask)} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onSave={work => saveWork(workTask, work)} onClose={() => setWorkFor(null)} />}
 

@@ -70,7 +70,9 @@ export function placeNewTopics({ topics, days, duration, roadmapId = null, minut
   const adjusted = topics.map((topic) => {
     const d = Number(topic.day);
     if (!(d >= 1)) return topic;
-    const nd = nextStudyDay(startDate, d, skipWeekdays);
+    // Repeating topics (e.g. Every Sunday) keep the exact day the user chose,
+    // even when that day is a weekly off day for the rest of the roadmap.
+    const nd = topic.repeatTopic || topic.keepDay ? d : nextStudyDay(startDate, d, skipWeekdays);
     if (nd !== d) placedDay[topic.id] = nd;
     // A connected slot task is present that day and already shows the topic
     // inside its card: drop the topic's own time so no standalone duplicate

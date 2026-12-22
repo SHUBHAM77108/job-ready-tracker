@@ -1,43 +1,42 @@
 import { useMemo, useState } from "react";
-import { CalendarClock, CalendarDays, ExternalLink, Eye, FileSpreadsheet, History, Link2, Pencil, Plus, Repeat, Save, Search, Trash2, Undo2, Upload } from "lucide-react";
+import { CalendarDays, ExternalLink, Eye, FileSpreadsheet, History, Link2, Pencil, Plus, Repeat, Save, Search, Trash2, Undo2, Upload } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Button from "../components/Button";
-import ImportPreview from "../components/ImportPreview";
 import ConflictDialog from "../components/ConflictDialog";
 import Modal from "../components/Modal";
-import TimetableFollowDialog from "../components/TimetableFollowDialog";
+import TimetableEditorModal from "../components/TimetableEditorModal.jsx";
+import AddTaskModal from "../components/AddTaskModal.jsx";
 import TimetableViewModal from "../components/TimetableViewModal";
-import { parseScheduleFile } from "../services/importService";
+import { saveTimetableTable } from "../services/timetableSync.jsx";
 import { dayDate, formatDate, makeId, roadmapDayForDate } from "../utils/dates";
 import DayDateField from "../components/DayDateField";
 import TaskResourcesModal, { ResourceKindIcon, resourceKind } from "../components/TaskResourcesModal.jsx";
 import { sharedLinksForTask, taskResourceGroups, withTaskResourceLinks } from "../services/taskResources.jsx";
 import {
-  ALL_WEEKDAYS, WEEKDAY_NAMES, applyRule, applyTimetable, findConflicts, previewConflicts,
+  ALL_WEEKDAYS, WEEKDAY_NAMES, applyRule, findConflicts,
   removeTimetableTasks, ruleOccurs, timeLabel, timetableDays, undoImportTasks,
 } from "../services/scheduling";
 
 const blankRule = (duration) => ({ name: "", description: "", start: "09:00", end: "10:00", recurrence: "daily", startDay: 1, endDay: duration, weekdays: [1, 2, 3, 4, 5] });
-const parseDay = (value) => { const n = parseInt(String(value ?? "").replace(/\D/g, ""), 10); return Number.isFinite(n) && n >= 1 ? n : null; };
 const weekdayLabel = (list = ALL_WEEKDAYS) => list.length === 7 ? "Every day" : [1, 2, 3, 4, 5, 6, 0].filter(d => list.includes(d)).map(d => WEEKDAY_NAMES[d]).join(", ");
 const clashItems = (clashes) => clashes.slice(0, 6).map(c => ({
   label: `Day ${c.day} · ${c.row.name} (${c.row.start || "?"}${c.row.end ? `–${c.row.end}` : ""})`,
   detail: `Overlaps ${c.with.map(t => `${t.name} ${timeLabel(t)}`).join(", ")}`,
 }));
 
-export default function Resources({ state, update, flash }) {
+export default function Resources({ state, update, flash, selectedDay = 1 }) {
   const duration = Number(state.settings.durationDays) || 60;
   const startDate = state.settings.startDate;
   const todayDay = Math.max(1, Math.min(duration, roadmapDayForDate(startDate)));
 
-  const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
+  const [editor, setEditor] = useState(null);   // {existing: timetable|null} table pop-up
+  const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [tab, setTab] = useState("timetables");
   const [search, setSearch] = useState("");
   const [scheduleForm, setScheduleForm] = useState(blankRule(duration));
   const [editingSchedule, setEditingSchedule] = useState(null);
   const [scheduleModal, setScheduleModal] = useState(false);
-  const [follow, setFollow] = useState(null);        // timetable waiting for "how many days?"
   const [conflict, setConflict] = useState(null);    // clash popup
   const [removeTarget, setRemoveTarget] = useState(null);
   const [undoAsk, setUndoAsk] = useState(false);
@@ -52,7 +51,7 @@ export default function Resources({ state, update, flash }) {
   const rules = useMemo(() => schedules.filter(s => s.kind === "recurring"), [schedules]);
   const history = useMemo(() => schedules.filter(s => s.kind !== "timetable" && s.kind !== "recurring"), [schedules]);
   const counts = { timetables: timetables.length, rules: rules.length, history: history.length };
-  const shown = { timetables: timetables.filter(match), rules: rules.filter(match), history: history.filter(match) }[tab];
+  const shown = { timetables: timetables.filter(match), rules: rules.filter(match), history: history.filter(match) }[tab] || [];
 
   /* ---------- task resources: grouped by task name, shown on that task every day ---------- */
   const resourceGroups = useMemo(() => taskResourceGroups(state), [state.days, state.taskResources]);
@@ -77,74 +76,25 @@ export default function Resources({ state, update, flash }) {
     saveResourceLinks(group.name, group.links.filter(l => l.id !== link.id));
   };
 
-  const readFile = async (file) => { try { setError(""); setPreview(await parseScheduleFile(file)); } catch (e) { setError(e.message || "Could not read file."); } };
-
-  /* ---------- importing a file ---------- */
-  // Rows WITH a Day column go to just that day. Rows WITHOUT one become a timetable that repeats every day.
-  const startImport = ({ rows, name }) => {
-    const clean = rows.filter(r => r.title.trim());
-    if (!clean.length) { setError("Selected rows need a Task or Activity column."); return; }
-    const dayRows = [], looseRows = [];
-    let outOfRange = 0;
-    clean.forEach((r, i) => {
-      const base = { name: r.title.trim(), description: r.description || "", start: r.start || "", end: r.end || "" };
-      if (String(r.day ?? "").trim()) {
-        const d = parseDay(r.day);
-        if (d && d <= duration) dayRows.push({ ...base, day: d, key: `day-${i}` }); else outOfRange++;
-      } else looseRows.push({ ...base, key: `row-${i}` });
+  /* ---------- create / update the one timetable (whole-table pop-up) ---------- */
+  // There is a single timetable flow: first time it is created from the
+  // table pop-up, later the same pop-up updates it. No direct CSV import
+  // sits on the page, so uploading a file twice cannot duplicate tasks.
+  const saveTable = ({ name, sourceFile, rows, startDay, endDay, weekdays }) => {
+    const existing = editor?.existing || null;
+    let stats = null;
+    update((st) => {
+      const res = saveTimetableTable(st, { existing, name, sourceFile, rows, startDay, endDay, weekdays });
+      stats = res.stats;
+      return res.state;
     });
-    if (!dayRows.length && !looseRows.length) { setError(`Day numbers in the file must be between 1 and ${duration}.`); return; }
-    setError("");
-    const info = { name, fileName: preview?.fileName || name, dayRows, looseRows, outOfRange };
-    if (looseRows.length) setFollow({ ...info, mode: "import", defaults: { startDay: todayDay, endDay: duration, weekdays: ALL_WEEKDAYS } });
-    else runImport(info, null);
-  };
-
-  const runImport = (info, plan) => {
-    const timetable = plan && info.looseRows.length ? {
-      id: makeId(), kind: "timetable", name: info.name, sourceFile: info.fileName, rows: info.looseRows,
-      startDay: plan.startDay, endDay: plan.endDay, weekdays: plan.weekdays, toEnd: plan.endDay >= duration, createdAt: new Date().toISOString(),
-    } : null;
-    const dayList = timetable ? timetableDays(timetable, startDate, duration) : [];
-    const clashes = [
-      ...(timetable ? previewConflicts(state.days, timetable.rows, dayList) : []),
-      ...info.dayRows.flatMap(r => previewConflicts(state.days, [r], [r.day])),
-    ];
-    const go = () => commitImport(info, timetable, dayList);
-    if (clashes.length) {
-      setConflict({
-        title: "Some tasks clash with tasks you already have",
-        message: `${clashes.length} time clash${clashes.length === 1 ? "" : "es"} found. If you continue, both tasks stay and are shown together at that time.`,
-        items: clashItems(clashes),
-        extra: clashes.length > 6 ? <p className="muted-text">…and {clashes.length - 6} more.</p> : null,
-        proceedLabel: "Import anyway", cancelLabel: "Go back",
-        onProceed: () => { setConflict(null); go(); },
-      });
-      return;
+    setEditor(null);
+    setTab("timetables");
+    if (existing) {
+      flash(`Table updated: ${stats.rowCount} tasks/day on ${stats.dayCount} days${stats.dayRowCount ? ` + ${stats.dayRowCount} day-specific` : ""}. No duplicates created${stats.kept ? `; ${stats.kept} started/completed records kept` : ""}.`);
+    } else {
+      flash(`Timetable created: ${stats.rowCount} tasks/day on ${stats.dayCount} days${stats.dayRowCount ? ` + ${stats.dayRowCount} day-specific tasks` : ""}.${stats.outOfRange ? ` ${stats.outOfRange} rows skipped (day outside the plan).` : ""}`);
     }
-    go();
-  };
-
-  const commitImport = (info, timetable, dayList) => {
-    const importId = makeId();
-    update(s => {
-      let days = { ...s.days };
-      info.dayRows.forEach(r => {
-        const old = days[r.day] || { tasks: [] };
-        days[r.day] = { ...old, tasks: [...(old.tasks || []), { id: makeId(), importId, name: r.name, description: r.description, start: r.start, end: r.end, flexible: !r.start, status: "upcoming", required: true, workLogs: [] }] };
-      });
-      let list = [...(s.schedules || [])];
-      if (info.dayRows.length) list = [{ id: importId, kind: "import", name: info.name, sourceFile: info.fileName, taskCount: info.dayRows.length, createdAt: new Date().toISOString() }, ...list];
-      let timetableTasks = 0;
-      if (timetable) { const res = applyTimetable(days, timetable, s.settings.startDate, duration); days = res.days; timetableTasks = res.added; list = [timetable, ...list]; }
-      const lastImport = { importId, timetableId: timetable?.id || null, name: info.name, fileName: info.fileName, taskCount: info.dayRows.length + timetableTasks, at: new Date().toISOString() };
-      return { ...s, days, schedules: list, lastImport };
-    });
-    const parts = [];
-    if (timetable) parts.push(`${timetable.rows.length} tasks/day on ${dayList.length} days`);
-    if (info.dayRows.length) parts.push(`${info.dayRows.length} day-specific tasks`);
-    flash(`Imported: ${parts.join(" + ")}.${info.outOfRange ? ` ${info.outOfRange} rows skipped (day outside the plan).` : ""} Wrong file? Use “Undo last import” below.`);
-    setFollow(null); setPreview(null); setTab("timetables");
   };
 
   /* ---------- undo the last import ---------- */
@@ -163,23 +113,6 @@ export default function Resources({ state, update, flash }) {
   };
 
   /* ---------- changing / deleting a timetable ---------- */
-  const openChangeDays = (tt) => setFollow({ mode: "edit", timetable: tt, name: tt.name, looseRows: tt.rows, dayRows: [], defaults: { startDay: tt.startDay, endDay: tt.endDay, weekdays: tt.weekdays || ALL_WEEKDAYS } });
-  const applyChangeDays = (tt, plan) => {
-    const next = { ...tt, startDay: plan.startDay, endDay: plan.endDay, weekdays: plan.weekdays, toEnd: plan.endDay >= duration };
-    const dayList = timetableDays(next, startDate, duration);
-    const preview = applyTimetable(state.days, next, startDate, duration);
-    const clashes = previewConflicts(state.days, next.rows, dayList, tt.id);
-    const go = () => {
-      update(s => ({ ...s, days: applyTimetable(s.days, next, s.settings.startDate, duration).days, schedules: s.schedules.map(x => x.id === tt.id ? next : x) }));
-      flash(`Timetable updated: ${preview.added} tasks added${preview.removed ? `, ${preview.removed} not-yet-started tasks removed` : ""}.`);
-      setFollow(null);
-    };
-    if (clashes.length) {
-      setConflict({ title: "Some tasks clash with tasks you already have", message: "If you continue, both tasks stay and are shown together at that time.", items: clashItems(clashes), proceedLabel: "Update anyway", cancelLabel: "Go back", onProceed: () => { setConflict(null); go(); } });
-      return;
-    }
-    go();
-  };
   const deleteTimetable = (tt, alsoTasks) => {
     update(s => {
       const res = alsoTasks ? removeTimetableTasks(s.days, tt.id, true) : { days: s.days };
@@ -190,7 +123,6 @@ export default function Resources({ state, update, flash }) {
   };
 
   /* ---------- recurring rules (single task repeating) ---------- */
-  const openNewRule = () => { setEditingSchedule(null); setScheduleForm(blankRule(duration)); setError(""); setScheduleModal(true); };
   const editRule = (rule) => { setEditingSchedule(rule.id); setScheduleForm({ ...rule }); setError(""); setScheduleModal(true); };
   const closeRule = () => { setScheduleModal(false); setEditingSchedule(null); };
   const commitRule = (rule) => {
@@ -199,7 +131,7 @@ export default function Resources({ state, update, flash }) {
       return { ...s, days: res.days, schedules: [rule, ...(s.schedules || []).filter(x => x.id !== rule.id)] };
     });
     closeRule(); setScheduleForm(blankRule(duration)); setError(""); setTab("rules");
-    flash(editingSchedule ? "Schedule rule updated. Existing task records are preserved." : "Recurring schedule saved and tasks copied to matching days.");
+    flash("Repeating task updated. Existing task records are preserved.");
   };
   const saveRecurring = (e) => {
     e.preventDefault();
@@ -230,32 +162,33 @@ export default function Resources({ state, update, flash }) {
     commitRule(rule);
   };
   const deleteRule = (rule) => {
-    if (!confirm("Delete this schedule rule? Existing Daily Tracker task and completion records will be preserved.")) return;
+    if (!confirm("Delete this repeating task? Existing Daily Tracker task and completion records will be preserved.")) return;
     update(s => ({ ...s, schedules: s.schedules.filter(x => x.id !== rule.id) }));
-    flash("Schedule rule deleted; existing tracker records were preserved.");
+    flash("Repeating task deleted; existing tracker records were preserved.");
   };
 
   /* ---------- render ---------- */
-  const tabs = [["timetables", "Timetables", Repeat], ["rules", "Single-task rules", CalendarDays], ["history", "Import history", History]];
+  const tabs = [["timetables", "Timetables", Repeat], ...(rules.length ? [["rules", "Repeating tasks", CalendarDays]] : []), ["history", "Import history", History]];
+  const activeTab = tabs.some(([id]) => id === tab) ? tab : "timetables";
+  const mainTimetable = timetables[0] || null;
   return <>
-    <PageHeader eyebrow="YOUR MATERIALS" title="Timetable & resources" description="Import a timetable once — it repeats on every day you choose." action={<Button onClick={openNewRule}><Plus size={15} /> Add single task rule</Button>} />
+    <PageHeader eyebrow="YOUR MATERIALS" title="Timetable & resources" description="One timetable, edited as a whole table — updating it never creates duplicate tasks." action={<div className="header-actions"><Button variant="secondary" onClick={() => setAddTaskOpen(true)}><Plus size={15} /> Add task</Button>{mainTimetable
+      ? <Button onClick={() => setEditor({ existing: mainTimetable })}><Pencil size={15} /> Update table</Button>
+      : <Button onClick={() => setEditor({ existing: null })}><Plus size={15} /> Create timetable</Button>}</div>} />
 
-    <section className="panel import-panel">
-      <label className="dropzone compact">
-        <input type="file" accept=".csv,.txt,.xlsx,.xls" onChange={e => { const f = e.target.files?.[0]; if (f) readFile(f); e.target.value = ""; }} />
-        <span className="upload-cloud"><Upload size={22} /></span>
-        <span className="dropzone-copy"><strong>Choose CSV or Excel file</strong><small>.csv, .xlsx, .xls · columns: Task, Start, End, Description, Day (optional)</small></span>
-        <span className="button secondary dropzone-btn">Browse</span>
-      </label>
-      <ul className="import-rules">
-        <li><b>No Day column</b> → a permanent timetable: same tasks every day. You’ll choose for how many days.</li>
-        <li><b>Day column filled</b> → that task goes only to that day.</li>
-        <li>Anything that overlaps an existing task asks you first.</li>
-      </ul>
+    <section className="panel import-panel tt-flow-panel">
+      <span className="resource-icon"><Repeat size={20} /></span>
+      <div className="tt-flow-copy">
+        <strong>{mainTimetable ? `Your timetable: ${mainTimetable.name}` : "No timetable yet"}</strong>
+        <span>{mainTimetable
+          ? "To change tasks, times or days, use Update table. The full table opens in a pop-up — edit it there, or load a new CSV / Excel file inside the pop-up. The old table is replaced, so tasks never duplicate."
+          : "Create your timetable in one pop-up: upload a CSV / Excel file or type the rows, see the full table, edit anything, then create it. It repeats on the days you choose."}</span>
+      </div>
+      {mainTimetable
+        ? <Button onClick={() => setEditor({ existing: mainTimetable })}><Pencil size={15} /> Update table</Button>
+        : <Button onClick={() => setEditor({ existing: null })}><Upload size={15} /> Create timetable</Button>}
       {error && !scheduleModal && <div className="error-box">{error}</div>}
     </section>
-
-    {preview && <ImportPreview preview={preview} onCancel={() => setPreview(null)} onImport={startImport} mode="timetable" />}
 
     {lastImport && undoPreview && (undoPreview.removed > 0 || undoPreview.kept > 0) && <section className="panel undo-import-bar">
       <span className="resource-icon"><Undo2 size={18} /></span>
@@ -310,17 +243,17 @@ export default function Resources({ state, update, flash }) {
     <section className="panel schedule-manager">
       <div className="schedule-toolbar">
         <div className="seg" role="tablist" aria-label="Schedules">
-          {tabs.map(([id, label, Icon]) => <button key={id} role="tab" aria-selected={tab === id} className={`seg-btn ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}><Icon size={14} /> {label} <span className="seg-count">{counts[id]}</span></button>)}
+          {tabs.map(([id, label, Icon]) => <button key={id} role="tab" aria-selected={activeTab === id} className={`seg-btn ${activeTab === id ? "active" : ""}`} onClick={() => setTab(id)}><Icon size={14} /> {label} <span className="seg-count">{counts[id]}</span></button>)}
         </div>
         <label className="search-pill"><Search size={14} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search…" aria-label="Search schedules" /></label>
       </div>
 
       {shown.length === 0 && <div className="empty-state small compact-empty">
         <h3>{search ? "Nothing matches your search" : tab === "timetables" ? "No timetable yet" : tab === "rules" ? "No single-task rules yet" : "No imports yet"}</h3>
-        <p>{tab === "timetables" ? "Import a file above and it will repeat on the days you pick." : tab === "rules" ? "Use “Add single task rule” for one task that repeats (daily, weekly…)." : "Files you import will be listed here."}</p>
+        <p>{activeTab === "timetables" ? "Create your timetable above — upload a file or type the rows, check the table, then create it." : activeTab === "rules" ? "Use Add task and choose “every day” for one repeating task." : "Files you imported earlier will be listed here."}</p>
       </div>}
 
-      {tab === "timetables" && shown.length > 0 && <div className="schedule-manager-list">{shown.map(tt => {
+      {activeTab === "timetables" && shown.length > 0 && <div className="schedule-manager-list">{shown.map(tt => {
         const n = timetableDays(tt, startDate, duration).length;
         return <article className="schedule-manager-item" key={tt.id}>
           <span className="resource-icon"><Repeat size={18} /></span>
@@ -329,18 +262,18 @@ export default function Resources({ state, update, flash }) {
             <div className="tt-chips">{tt.rows.slice(0, 4).map(r => <span key={r.key}>{r.start || "Flexible"} · {r.name}</span>)}{tt.rows.length > 4 && <span>+{tt.rows.length - 4} more</span>}</div>
             <div className="schedule-manager-meta"><span>{tt.rows.length} tasks / day</span><span>{formatDate(dayDate(startDate, tt.startDay))} to {formatDate(dayDate(startDate, tt.endDay))} · {n} days</span><span>{weekdayLabel(tt.weekdays)}</span></div>
           </div>
-          <div className="schedule-manager-actions"><Button variant="secondary" className="tt-view-btn" onClick={() => setViewTarget(tt)}><Eye size={14} /> View timetable</Button><Button variant="secondary" onClick={() => openChangeDays(tt)}><CalendarClock size={14} /> Change days</Button><Button variant="secondary" onClick={() => setRemoveTarget(tt)} aria-label="Delete timetable"><Trash2 size={14} /></Button></div>
+          <div className="schedule-manager-actions"><Button variant="secondary" className="tt-view-btn" onClick={() => setViewTarget(tt)}><Eye size={14} /> View timetable</Button><Button variant="secondary" onClick={() => setEditor({ existing: tt })}><Pencil size={14} /> Update table</Button><Button variant="secondary" onClick={() => setRemoveTarget(tt)} aria-label="Delete timetable"><Trash2 size={14} /></Button></div>
         </article>;
       })}</div>}
 
-      {tab === "rules" && shown.length > 0 && <div className="schedule-manager-list">{shown.map(rule => <article className="schedule-manager-item" key={rule.id}>
+      {activeTab === "rules" && shown.length > 0 && <div className="schedule-manager-list">{shown.map(rule => <article className="schedule-manager-item" key={rule.id}>
         <span className="resource-icon"><CalendarDays size={18} /></span>
         <div className="schedule-manager-copy"><strong>{rule.name}</strong>{rule.description && <p>{rule.description}</p>}
           <div className="schedule-manager-meta"><span>{rule.recurrence === "once" ? "One-time" : rule.recurrence === "custom" ? "Every other day" : rule.recurrence}</span><span>{rule.start || "Flexible"}{rule.end ? `–${rule.end}` : ""}</span><span>{formatDate(dayDate(startDate, rule.startDay))} to {formatDate(dayDate(startDate, rule.endDay))}</span>{rule.recurrence === "weekly" && <span>{weekdayLabel(rule.weekdays)}</span>}</div></div>
         <div className="schedule-manager-actions"><Button variant="secondary" onClick={() => editRule(rule)}><Pencil size={14} /> Edit</Button><Button variant="secondary" onClick={() => deleteRule(rule)}><Trash2 size={14} /></Button></div>
       </article>)}</div>}
 
-      {tab === "history" && shown.length > 0 && <div className="saved-schedules">{shown.map(s => <div className="saved-schedule" key={s.id}>
+      {activeTab === "history" && shown.length > 0 && <div className="saved-schedules">{shown.map(s => <div className="saved-schedule" key={s.id}>
         <span className="file-icon"><FileSpreadsheet size={18} /></span>
         <div className="saved-schedule-info"><strong>{s.name}</strong><span>{s.sourceFile || "Imported file"} · {s.taskCount} day-specific task{s.taskCount === 1 ? "" : "s"}{s.day ? ` · Day ${s.day}` : ""}</span></div>
         <button className="icon-button danger" title="Remove from history (tasks stay)" onClick={() => update(st => ({ ...st, schedules: st.schedules.filter(x => x.id !== s.id) }))}><Trash2 size={15} /></button>
@@ -351,13 +284,8 @@ export default function Resources({ state, update, flash }) {
 
     {viewTarget && <TimetableViewModal timetable={viewTarget} dateText={`${formatDate(dayDate(startDate, viewTarget.startDay))} to ${formatDate(dayDate(startDate, viewTarget.endDay))}`} dayCount={timetableDays(viewTarget, startDate, duration).length} onClose={() => setViewTarget(null)} />}
 
-    {follow && <TimetableFollowDialog
-      title={follow.mode === "edit" ? `Change days for “${follow.name}”` : undefined}
-      confirmLabel={follow.mode === "edit" ? "Update timetable" : "Apply timetable"}
-      taskCount={follow.looseRows.length} duration={duration} startDate={startDate} defaults={follow.defaults}
-      previewConflicts={(dayList) => previewConflicts(state.days, follow.looseRows, dayList, follow.timetable?.id).length}
-      onCancel={() => setFollow(null)}
-      onConfirm={(plan) => follow.mode === "edit" ? applyChangeDays(follow.timetable, plan) : runImport(follow, plan)} />}
+    {editor && <TimetableEditorModal existing={editor.existing} state={state} onSave={saveTable} onClose={() => setEditor(null)} />}
+    {addTaskOpen && <AddTaskModal state={state} update={update} flash={flash} initialDay={selectedDay} onClose={() => setAddTaskOpen(false)} />}
 
     {undoAsk && lastImport && undoPreview && <Modal title="Undo last import?" subtitle={`“${lastImport.name}” · ${lastImport.fileName}`} onClose={() => { setUndoAsk(false); setUndoText(""); }} size="sm">
       <p>This removes the <b>{undoPreview.removed}</b> task{undoPreview.removed === 1 ? "" : "s"} that this import added, plus its timetable entry.{undoPreview.kept ? ` ${undoPreview.kept} task${undoPreview.kept === 1 ? " was" : "s were"} already started, logged or completed — those stay.` : ""} Tasks you added yourself are never touched.</p>
@@ -378,7 +306,7 @@ export default function Resources({ state, update, flash }) {
     </div>}
 
     {scheduleModal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeRule(); }}><section className="panel form-panel schedule-modal">
-      <div className="panel-heading"><div><h2>{editingSchedule ? "Edit single task rule" : "Add single task rule"}</h2><p>Changes preserve existing Daily Tracker task and completion records.</p></div><button className="icon-button" type="button" aria-label="Close schedule form" onClick={closeRule}><span aria-hidden="true">×</span></button></div>
+      <div className="panel-heading"><div><h2>Edit repeating task</h2><p>Changes preserve existing Daily Tracker task and completion records.</p></div><button className="icon-button" type="button" aria-label="Close schedule form" onClick={closeRule}><span aria-hidden="true">×</span></button></div>
       <form className="project-form" onSubmit={saveRecurring}>
         <label>Task name *<input required value={scheduleForm.name} onChange={e => setScheduleForm({ ...scheduleForm, name: e.target.value })} placeholder="e.g. JavaScript practice" /></label>
         <label>Description<textarea value={scheduleForm.description || ""} onChange={e => setScheduleForm({ ...scheduleForm, description: e.target.value })} placeholder="What should you work on?" /></label>
@@ -388,7 +316,7 @@ export default function Resources({ state, update, flash }) {
           {scheduleForm.recurrence === "weekly" && <div className="weekday-field"><span>Weekdays</span><div className="weekday-row">{[1, 2, 3, 4, 5, 6, 0].map(d => { const on = (scheduleForm.weekdays || []).includes(d); return <button type="button" key={d} className={`weekday-chip ${on ? "selected" : ""}`} aria-pressed={on} onClick={() => setScheduleForm({ ...scheduleForm, weekdays: on ? scheduleForm.weekdays.filter(x => x !== d) : [...(scheduleForm.weekdays || []), d] })}>{WEEKDAY_NAMES[d]}</button>; })}</div></div>}
         </div>
         {error && <div className="error-box">{error}</div>}
-        <div className="form-actions"><Button variant="secondary" onClick={closeRule}>Cancel</Button><Button type="submit"><Save size={14} /> {editingSchedule ? "Save changes" : "Create rule"}</Button></div>
+        <div className="form-actions"><Button variant="secondary" onClick={closeRule}>Cancel</Button><Button type="submit"><Save size={14} /> Save changes</Button></div>
       </form>
     </section></div>}
 

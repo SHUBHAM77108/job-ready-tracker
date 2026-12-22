@@ -80,13 +80,29 @@ export default function SpecialNotes({ state, update, flash, onClose }) {
     const imagePreview = kind === "image" ? cleanUrl(editing.body) : null;
     return <Modal title={editing.isNew ? "New special note" : "Edit special note"} subtitle="Always here, on every page" size="lg" onClose={onClose}>
       <form className="sn-form" onSubmit={save}>
-        <SingleSelectMenu label="Type" options={NOTE_TYPE_OPTIONS} value={kind} onChange={value => { setEditing({ ...editing, kind: value }); setError(""); }} />
-        <label>Title<input value={editing.title} onChange={e => setEditing({ ...editing, title: e.target.value })} placeholder={kind === "image" ? "e.g. Architecture diagram" : kind === "url" ? "e.g. Interview links" : "e.g. GitHub login, Important topics"} autoFocus /></label>
-        {kind === "text" && <label>Note<textarea rows={9} value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="Links, passwords, topics… anything you always want to see." /></label>}
-        {kind === "url" && <label>URL<input value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="https://…" inputMode="url" autoCapitalize="none" /></label>}
-        {kind === "image" && <label>Image URL<input value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="https://…/image.png" inputMode="url" autoCapitalize="none" /></label>}
+        <div className="sn-field-row">
+          <SingleSelectMenu label="Type" options={NOTE_TYPE_OPTIONS} value={kind} onChange={value => { setEditing({ ...editing, kind: value }); setError(""); }} />
+          <label className="sn-field">Title
+            <input value={editing.title} onChange={e => setEditing({ ...editing, title: e.target.value })} placeholder={kind === "image" ? "e.g. Architecture diagram" : kind === "url" ? "e.g. Interview links" : "e.g. GitHub login, Important topics"} autoFocus />
+          </label>
+        </div>
+        {kind === "text" && <label className="sn-field">Note
+          <textarea rows={9} value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="Links, passwords, topics… anything you always want to see." />
+          <small className="sn-field-hint">Links written inside the note stay clickable.</small>
+        </label>}
+        {kind === "url" && <label className="sn-field">URL
+          <input value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="https://…" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          <small className="sn-field-hint">One link, shown as an openable card.</small>
+        </label>}
+        {kind === "image" && <label className="sn-field">Image URL
+          <input value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} placeholder="https://…/image.png" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          <small className="sn-field-hint">Paste an image address — the picture shows below.</small>
+        </label>}
         {imagePreview && <span className="sn-image-preview"><img src={imagePreview} alt={editing.title || "Note image"} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = "none"; }} onLoad={e => { e.currentTarget.style.display = ""; }} /></span>}
-        <label className="inline-check"><input type="checkbox" checked={!!editing.hidden} onChange={e => setEditing({ ...editing, hidden: e.target.checked })} /> <Lock size={13} /> Hide the content until I tap Show (good for passwords)</label>
+        <label className="sn-hide-row">
+          <input type="checkbox" checked={!!editing.hidden} onChange={e => setEditing({ ...editing, hidden: e.target.checked })} />
+          <span className="sn-hide-copy"><strong><Lock size={14} /> Hide the content</strong><small>It stays hidden until you tap Show — good for passwords.</small></span>
+        </label>
         {error && <div className="error-box" role="alert">{error}</div>}
         <div className="form-actions"><Button variant="secondary" type="button" onClick={() => setEditing(null)}>Cancel</Button><Button type="submit"><Save size={14} /> Save note</Button></div>
       </form>
