@@ -15,7 +15,8 @@ import RoadmapSlotLine from "../components/RoadmapSlotLine";
 import PendingTopicsBanner from "../components/PendingTopicsBanner.jsx";
 import { linkedRoadmapTopics } from "../services/roadmapLinks.jsx";
 import TaskWorkModal from "../components/TaskWorkModal";
-import TaskResourcesModal, { resourceCount } from "../components/TaskResourcesModal.jsx";
+import TaskResourcesModal from "../components/TaskResourcesModal.jsx";
+import { buildTaskResourceMap, taskResourceKey, withTaskResourceLinks } from "../services/taskResources.jsx";
 import { workItemCount } from "../services/taskWork";
 import {
   MAX_PLAN_DAYS, changeDuration, clusterTasks, findConflicts, isActive, isDayLocked, overlapKind, overlapText,
@@ -67,6 +68,12 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const tasks = Array.isArray(day.tasks) ? day.tasks : [];
   const workTask = workFor ? tasks.find(t => t.id === workFor) || null : null;
   const resourcesTask = resourcesFor ? tasks.find(t => t.id === resourcesFor) || null : null;
+  // Resources belong to the task name: a link added on any day shows on the
+  // same task every day. Merge the shared list into the pop-ups so old
+  // one-day links appear everywhere too.
+  const sharedResourceMap = useMemo(() => buildTaskResourceMap(state), [state.days, state.taskResources]);
+  const sharedLinksOf = task => sharedResourceMap.get(taskResourceKey(task?.name)) || [];
+  const withSharedLinks = task => task ? { ...task, work: { note: task.work?.note || "", images: task.work?.images || [], links: sharedLinksOf(task) } } : null;
   const detailTask = detail ? tasks.find(t => t.id === detail) || null : null;
   // Same status engine as the Overview page: in progress / not started / next / upcoming / pending / not completed.
   const clock = useNow();
@@ -133,18 +140,28 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
     flash(`${items.length} repeating task${items.length === 1 ? "" : "s"} deleted. You can undo this action.`);
   };
   const deleteOne = task => { changeTasks(old => old.filter(t => t.id !== task.id)); update(s => ({ ...s, undoItem: { type: "task", day: selectedDay, item: task } })); flash("Task deleted. You can undo this action."); };
-  // Resources button pop-up: saves links straight away, keeping the task's note and images untouched.
+  // Resources button pop-up: links are shared by task name, so saving here
+  // updates the same task on every day. Each day's note/images stay its own.
   const saveResourceLinks = (task, links) => {
-    changeTasks(old => old.map(t => {
-      if (t.id !== task.id) return t;
-      const work = { note: t.work?.note || "", images: t.work?.images || [], links, updatedAt: new Date().toISOString() };
-      if (!work.note.trim() && !work.images.length && !links.length) { const { work: _old, ...rest } = t; return rest; }
-      return { ...t, work };
-    }));
-    flash("Resources saved");
+    update(s => withTaskResourceLinks(s, task.name, links));
+    flash("Resources saved — shown on this task every day");
   };
   const saveWork = (task, work) => {
-    changeTasks(old => old.map(t => { if (t.id !== task.id) return t; const { work: _old, ...rest } = t; return work ? { ...rest, work } : rest; }));
+    update(s => {
+      // Links part is shared by task name (every day); note and images
+      // belong to this day's copy only.
+      const shared = withTaskResourceLinks(s, task.name, work?.links || []);
+      const list = shared.days[selectedDay]?.tasks || [];
+      const next = list.map(t => {
+        if (t.id !== task.id) return t;
+        const note = work?.note || "";
+        const images = work?.images || [];
+        const links = t.work?.links || [];
+        if (!note.trim() && !images.length && !links.length) { const { work: _old, ...rest } = t; return rest; }
+        return { ...t, work: { note, images, links, updatedAt: new Date().toISOString() } };
+      });
+      return { ...shared, days: { ...shared.days, [selectedDay]: { ...(shared.days[selectedDay] || {}), tasks: next } } };
+    });
     setWorkFor(null);
     flash(work ? "Notes & resources saved" : "Notes cleared");
   };
@@ -254,7 +271,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
             {pr === "high" && <span className="src-badge priority"><Star size={11} /> Priority</span>}
             {pr === "low" && <span className="src-badge low">Low priority</span>}
             {task.flexible && <span className="src-badge low">Flexible</span>}
-            {workItemCount(task) > 0 && <span className="log-chip work-chip"><Paperclip size={12} /> {workItemCount(task)} item{workItemCount(task) === 1 ? "" : "s"}</span>}
+            {(() => { const n = workItemCount(task) - (task.work?.links?.length || 0) + sharedLinksOf(task).length; return n > 0 ? <span className="log-chip work-chip"><Paperclip size={12} /> {n} item{n === 1 ? "" : "s"}</span> : null; })()}
             {logs.length > 0 && <span className="log-chip"><NotebookPen size={12} /> {logs.length} log{logs.length === 1 ? "" : "s"}{minutes > 0 ? ` · ${minutes} min` : ""}</span>}
           </div>
           {task.description && <p>{task.description}</p>}
@@ -264,7 +281,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
           {!isDone && st !== "progress" && <Button onClick={guard(() => status(task.id, "progress"))}><Play size={13} /> Start</Button>}
           {!isDone && st === "progress" && <Button onClick={guard(() => status(task.id, "completed"))}><Check size={13} /> {src === "roadmap" ? "Learned" : "Done"}</Button>}
           {!isDone && <Button variant="secondary" onClick={guard(() => pauseResume(task))} aria-label={st === "paused" ? "Resume" : "Pause"}>{st === "paused" ? <Play size={13} /> : <Clock3 size={13} />}<span className="hide-sm"> {st === "paused" ? "Resume" : "Pause"}</span></Button>}
-          <Button variant="secondary" className={`resources-btn ${resourceCount(task) ? "has-resources" : ""}`} aria-label={`Resources for ${task.name}`} title="Video, playlist and website links for this task" onClick={() => setResourcesFor(task.id)}><Link2 size={14} /> Resources{resourceCount(task) > 0 ? ` · ${resourceCount(task)}` : ""}</Button>
+          {(() => { const n = sharedLinksOf(task).length; return <Button variant="secondary" className={`resources-btn ${n ? "has-resources" : ""}`} aria-label={`Resources for ${task.name}`} title="Video, playlist and website links for this task — shown every day" onClick={() => setResourcesFor(task.id)}><Link2 size={14} /> Resources{n > 0 ? ` · ${n}` : ""}</Button>; })()}
           <select aria-label={`Change ${task.name} status`} value={selectValue} onChange={e => guard(status)(task.id, e.target.value)}>{STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{v === "upcoming" ? upcomingLabel : l}</option>)}{selectValue === "ready" && <option value="ready">Ready</option>}</select>
           <div className="tmenu-wrap">
             <Button variant="secondary" className="tmenu-btn" aria-haspopup="menu" aria-expanded={openMenu === task.id} aria-label={`More actions for ${task.name}`} title="More actions" onClick={() => setOpenMenu(openMenu === task.id ? null : task.id)}><MoreVertical size={22} strokeWidth={2.4} /></Button>
@@ -399,9 +416,9 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
       </div>
     </Modal>}
 
-    {detailTask && <TaskDetail task={detailTask} state={state} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onClose={() => setDetail(null)} onEdit={() => { setAdding(false); setEditing({ ...detailTask }); setDetail(null); }} onWork={guard(() => { setWorkFor(detailTask.id); setDetail(null); })} />}
-    {resourcesTask && <TaskResourcesModal task={resourcesTask} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onSaveLinks={links => saveResourceLinks(resourcesTask, links)} onClose={() => setResourcesFor(null)} />}
-    {workTask && <TaskWorkModal task={workTask} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onSave={work => saveWork(workTask, work)} onClose={() => setWorkFor(null)} />}
+    {detailTask && <TaskDetail task={withSharedLinks(detailTask)} state={state} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onClose={() => setDetail(null)} onEdit={() => { setAdding(false); setEditing({ ...detailTask }); setDetail(null); }} onWork={guard(() => { setWorkFor(detailTask.id); setDetail(null); })} />}
+    {resourcesTask && <TaskResourcesModal task={withSharedLinks(resourcesTask)} dateLabel="Shown on this task every day" onSaveLinks={links => saveResourceLinks(resourcesTask, links)} onClose={() => setResourcesFor(null)} />}
+    {workTask && <TaskWorkModal task={withSharedLinks(workTask)} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onSave={work => saveWork(workTask, work)} onClose={() => setWorkFor(null)} />}
 
     {conflict && <ConflictDialog
       title="Another task is already scheduled at this time"

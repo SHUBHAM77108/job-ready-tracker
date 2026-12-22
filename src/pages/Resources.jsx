@@ -11,6 +11,7 @@ import { parseScheduleFile } from "../services/importService";
 import { dayDate, formatDate, makeId, roadmapDayForDate } from "../utils/dates";
 import DayDateField from "../components/DayDateField";
 import TaskResourcesModal, { ResourceKindIcon, resourceKind } from "../components/TaskResourcesModal.jsx";
+import { sharedLinksForTask, taskResourceGroups, withTaskResourceLinks } from "../services/taskResources.jsx";
 import {
   ALL_WEEKDAYS, WEEKDAY_NAMES, applyRule, applyTimetable, findConflicts, previewConflicts,
   removeTimetableTasks, ruleOccurs, timeLabel, timetableDays, undoImportTasks,
@@ -52,35 +53,27 @@ export default function Resources({ state, update, flash }) {
   const counts = { timetables: timetables.length, rules: rules.length, history: history.length };
   const shown = { timetables: timetables.filter(match), rules: rules.filter(match), history: history.filter(match) }[tab];
 
-  /* ---------- task resources: every link saved on any task, grouped by task ---------- */
-  const resourceGroups = useMemo(() => Object.entries(state.days || {})
-    .map(([d, v]) => [Number(d), v])
-    .filter(([d]) => Number.isFinite(d))
-    .sort((a, b) => a[0] - b[0])
-    .flatMap(([d, v]) => (v?.tasks || [])
-      .filter(t => (t.work?.links || []).length > 0)
-      .map(t => ({ day: d, task: t, links: t.work.links }))), [state.days]);
+  /* ---------- task resources: grouped by task name, shown on that task every day ---------- */
+  const resourceGroups = useMemo(() => taskResourceGroups(state), [state.days, state.taskResources]);
   const totalResources = resourceGroups.reduce((n, g) => n + g.links.length, 0);
   const todayTasks = state.days?.[todayDay]?.tasks || [];
   const resourceTask = resourceTarget
-    ? (state.days?.[resourceTarget.day]?.tasks || []).find(t => t.id === resourceTarget.taskId) || null
+    ? (() => {
+        const found = (state.days?.[resourceTarget.day]?.tasks || []).find(t => t.id === resourceTarget.taskId)
+          || todayTasks.find(t => t.name === resourceTarget.name)
+          || { name: resourceTarget.name, work: { links: [] } };
+        return { ...found, work: { note: found.work?.note || "", images: found.work?.images || [], links: sharedLinksForTask(state, found.name) } };
+      })()
     : null;
-  // Saves links for one task on one day, keeping its note and images untouched.
-  const saveResourceLinks = (day, taskId, links) => {
-    update(s => {
-      const list = s.days?.[day]?.tasks || [];
-      return { ...s, days: { ...s.days, [day]: { ...(s.days?.[day] || {}), tasks: list.map(t => {
-        if (t.id !== taskId) return t;
-        const work = { note: t.work?.note || "", images: t.work?.images || [], links, updatedAt: new Date().toISOString() };
-        if (!work.note.trim() && !work.images.length && !links.length) { const { work: _old, ...rest } = t; return rest; }
-        return { ...t, work };
-      }) } } };
-    });
-    flash("Resources saved");
+  // Links belong to the task name: saving here updates that task on every
+  // day, keeping each day's own note and images untouched.
+  const saveResourceLinks = (taskName, links) => {
+    update(s => withTaskResourceLinks(s, taskName, links));
+    flash("Resources saved — shown on this task every day");
   };
   const deleteResource = (group, link) => {
-    if (!confirm(`Delete “${link.title || link.url}” from ${group.task.name}?`)) return;
-    saveResourceLinks(group.day, group.task.id, group.links.filter(l => l.id !== link.id));
+    if (!confirm(`Delete “${link.title || link.url}” from ${group.name}? It will be removed from this task on every day.`)) return;
+    saveResourceLinks(group.name, group.links.filter(l => l.id !== link.id));
   };
 
   const readFile = async (file) => { try { setError(""); setPreview(await parseScheduleFile(file)); } catch (e) { setError(e.message || "Could not read file."); } };
@@ -272,7 +265,7 @@ export default function Resources({ state, update, flash }) {
 
     <section className="panel task-resources-panel">
       <div className="panel-heading">
-        <div><h2>Task resources</h2><p>{totalResources ? `${totalResources} link${totalResources === 1 ? "" : "s"} saved across ${resourceGroups.length} task${resourceGroups.length === 1 ? "" : "s"} — videos, playlists and websites.` : "Video, playlist and website links you save on a task will appear here, grouped by task."}</p></div>
+        <div><h2>Task resources</h2><p>{totalResources ? `${totalResources} link${totalResources === 1 ? "" : "s"} saved for ${resourceGroups.length} task${resourceGroups.length === 1 ? "" : "s"} — each one shows on that task every day.` : "Video, playlist and website links you save on a task will appear here, grouped by task, and show on that task every day."}</p></div>
         <span className="resource-icon"><Link2 size={18} /></span>
       </div>
       {todayTasks.length > 0
@@ -282,16 +275,16 @@ export default function Resources({ state, update, flash }) {
                 {todayTasks.map(t => <option key={t.id} value={t.id}>{t.name}{t.start ? ` · ${t.start}` : ""}</option>)}
               </select>
             </label>
-            <Button onClick={() => setResourceTarget({ day: todayDay, taskId: addResourceTaskId || todayTasks[0].id })}><Plus size={14} /> Add resource</Button>
+            <Button onClick={() => { const t = todayTasks.find(x => x.id === (addResourceTaskId || todayTasks[0].id)) || todayTasks[0]; setResourceTarget({ day: todayDay, taskId: t.id, name: t.name }); }}><Plus size={14} /> Add resource</Button>
           </div>
         : <p className="muted-text">Add a task in the Daily tracker first, then its resources can be saved here.</p>}
       {resourceGroups.length === 0
         ? <div className="empty-state small compact-empty"><h3>No task resources yet</h3><p>Use the Resources button on any task in the Daily tracker, or add one above.</p></div>
-        : <div className="res-groups">{resourceGroups.map(group => <article className="res-group" key={`${group.day}-${group.task.id}`}>
+        : <div className="res-groups">{resourceGroups.map(group => <article className="res-group" key={group.key}>
             <div className="res-group-head">
-              <div><strong>{group.task.name}</strong><small>Day {group.day} · {formatDate(dayDate(startDate, group.day))}{group.task.start ? ` · ${group.task.start}${group.task.end ? `–${group.task.end}` : ""}` : ""}</small></div>
+              <div><strong>{group.name}</strong><small>Shown on this task every day{group.days.length ? ` · ${group.days.length} day${group.days.length === 1 ? "" : "s"}` : ""}{group.exampleTask?.start ? ` · ${group.exampleTask.start}${group.exampleTask.end ? `–${group.exampleTask.end}` : ""}` : ""}</small></div>
               <span className="res-count-chip">{group.links.length}</span>
-              <Button variant="secondary" onClick={() => setResourceTarget({ day: group.day, taskId: group.task.id })}><Plus size={14} /> Add</Button>
+              <Button variant="secondary" onClick={() => setResourceTarget({ day: group.exampleDay, taskId: group.exampleTask?.id, name: group.name })}><Plus size={14} /> Add</Button>
             </div>
             <ul className="res-list">{group.links.map(link => {
               const kind = resourceKind(link.url);
@@ -302,7 +295,7 @@ export default function Resources({ state, update, flash }) {
                   <small><span className={`res-kind-label kind-${kind.id}`}>{kind.label}</span> · {link.url}</small>
                 </span>
                 <span className="res-row-actions">
-                  <button type="button" className="icon-button" aria-label={`Edit ${link.title || "resource"}`} title="Edit" onClick={() => setResourceTarget({ day: group.day, taskId: group.task.id })}><Pencil size={15} /></button>
+                  <button type="button" className="icon-button" aria-label={`Edit ${link.title || "resource"}`} title="Edit" onClick={() => setResourceTarget({ day: group.exampleDay, taskId: group.exampleTask?.id, name: group.name })}><Pencil size={15} /></button>
                   <button type="button" className="icon-button danger" aria-label={`Delete ${link.title || "resource"}`} title="Delete" onClick={() => deleteResource(group, link)}><Trash2 size={15} /></button>
                 </span>
               </li>;
@@ -350,7 +343,7 @@ export default function Resources({ state, update, flash }) {
       </div>)}</div>}
     </section>
 
-    {resourceTask && <TaskResourcesModal task={resourceTask} dateLabel={`Day ${resourceTarget.day} · ${formatDate(dayDate(startDate, resourceTarget.day))}`} onSaveLinks={links => saveResourceLinks(resourceTarget.day, resourceTask.id, links)} onClose={() => setResourceTarget(null)} />}
+    {resourceTask && <TaskResourcesModal task={resourceTask} dateLabel="Shown on this task every day" onSaveLinks={links => saveResourceLinks(resourceTask.name, links)} onClose={() => setResourceTarget(null)} />}
 
     {viewTarget && <TimetableViewModal timetable={viewTarget} dateText={`${formatDate(dayDate(startDate, viewTarget.startDay))} to ${formatDate(dayDate(startDate, viewTarget.endDay))}`} dayCount={timetableDays(viewTarget, startDate, duration).length} onClose={() => setViewTarget(null)} />}
 

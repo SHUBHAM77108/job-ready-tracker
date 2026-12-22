@@ -5,8 +5,9 @@ import Button from "./Button";
 import { cleanUrl } from "../services/taskWork";
 import { makeId } from "../utils/dates";
 
-// Resources live on the task itself (task.work.links) — the same data the
-// "Notes & resources" pop-up has always used, so old resources show up here too.
+// Resources belong to the task name (see services/taskResources.jsx):
+// callers pass the shared link list in task.work.links, and onSaveLinks
+// saves it for that task on every day.
 export const resourceCount = (task) => task?.work?.links?.length || 0;
 
 // What kind of link is this? Shown as a small label next to each resource.
@@ -67,7 +68,7 @@ export default function TaskResourcesModal({ task, dateLabel, onSaveLinks, onClo
         ? <div className="empty-state small res-empty">
             <div className="empty-icon"><Link2 size={22} /></div>
             <h3>No resources yet</h3>
-            <p>Add a video, playlist or website link for this task below — it will stay here and on the Timetable &amp; resources page.</p>
+            <p>Add a video, playlist or website link for this task below — it will show on this task every day, and on the Timetable &amp; resources page.</p>
           </div>
         : <ul className="res-list">
             {links.map(link => {
