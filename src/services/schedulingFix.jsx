@@ -1,0 +1,151 @@
+// Wrappers around scheduling.js: weekly off days (skipWeekdays) + no duplicate task when a
+// day already shows the topic inside its "Concept study" slot. Kept in a .jsx file because
+// plain .js files cannot be edited from Muse on the user's PC; logic itself is plain JS.
+import {
+  isActive,
+  isLooseTopic,
+  isRoadmapSlot,
+  placeNewTopics as basePlaceNewTopics,
+  retargetTopicTasks as baseRetargetTopicTasks,
+  scheduleTopics as baseScheduleTopics,
+  taskRange,
+  toMin,
+  weekdayOf,
+} from "./scheduling";
+
+export const cleanSkipWeekdays = (list) =>
+  [...new Set((Array.isArray(list) ? list : []).map(Number).filter((d) => d >= 0 && d <= 6))].sort();
+
+export const isSkipDay = (startDate, day, skipWeekdays) =>
+  !!startDate && cleanSkipWeekdays(skipWeekdays).includes(weekdayOf(startDate, day));
+
+// First day on/after `day` that is not a weekly off day (never moves a topic backwards).
+export const nextStudyDay = (startDate, day, skipWeekdays) => {
+  let d = Math.max(1, Number(day) || 1);
+  if (!startDate || !cleanSkipWeekdays(skipWeekdays).length) return d;
+  while (isSkipDay(startDate, d, skipWeekdays)) d++;
+  return d;
+};
+
+const slotOn = (days, day) => (days?.[day]?.tasks || []).find((t) => isActive(t) && isRoadmapSlot(t));
+
+// Remove topic tasks that duplicate a "Concept study" slot on the same day.
+// Only tasks whose id is in `onlyIds` (newly created) are considered when given.
+function dropSlotDuplicates(days, onlyIds = null, anyTime = false) {
+  const next = { ...days };
+  let dropped = 0;
+  for (const [d, value] of Object.entries(next)) {
+    const slot = slotOn(next, d);
+    if (!slot) continue;
+    const slotRange = taskRange(slot);
+    if (!slotRange) continue;
+    const list = value?.tasks || [];
+    const kept = list.filter((t) => {
+      if (!t.topicId || (onlyIds && !onlyIds.has(t.id))) return true;
+      const range = taskRange(t);
+      const dup = anyTime || (range && range[0] < slotRange[1] && slotRange[0] < range[1]);
+      if (dup) dropped++;
+      return !dup;
+    });
+    if (kept.length !== list.length) next[d] = { ...value, tasks: kept };
+  }
+  return { days: next, dropped };
+}
+
+const taskIds = (days) => {
+  const ids = new Set();
+  Object.values(days || {}).forEach((v) => (v?.tasks || []).forEach((t) => ids.add(t.id)));
+  return ids;
+};
+
+export function placeNewTopics({ topics, days, duration, roadmapId = null, minutes = 60, skipWeekdays = [], startDate = null }) {
+  const placedDay = {};
+  const adjusted = topics.map((topic) => {
+    const d = Number(topic.day);
+    if (!(d >= 1)) return topic;
+    const nd = nextStudyDay(startDate, d, skipWeekdays);
+    if (nd !== d) placedDay[topic.id] = nd;
+    // Timed topic landing inside the day's Concept study slot: drop its time so the
+    // base logic shows it in the slot instead of creating a duplicate task.
+    const slot = slotOn(days, nd);
+    const start = toMin(topic.start);
+    if (slot && start !== null) {
+      const slotRange = taskRange(slot);
+      let end = toMin(topic.end);
+      if (end === null || end <= start) end = start + minutes;
+      if (slotRange && start < slotRange[1] && slotRange[0] < end) {
+        return { ...topic, day: nd, start: "", end: "" };
+      }
+    }
+    return nd === d ? topic : { ...topic, day: nd };
+  });
+  const before = taskIds(days);
+  const res = basePlaceNewTopics({ topics: adjusted, days, duration, roadmapId, minutes });
+  const createdIds = new Set([...taskIds(res.days)].filter((id) => !before.has(id)));
+  const cleaned = dropSlotDuplicates(res.days, createdIds);
+  return {
+    ...res,
+    days: cleaned.days,
+    created: Math.max(0, res.created - cleaned.dropped),
+    viaSlot: res.viaSlot + cleaned.dropped,
+    placedDay: { ...placedDay, ...res.placedDay },
+  };
+}
+
+export function scheduleTopics({ topics, days, duration, startDay = 1, perDay = 2, minutes = 60, windowStart = "09:00", windowEnd = "21:00", roadmapId = null, skipWeekdays = [], startDate = null }) {
+  const per = Math.max(1, perDay);
+  // Give loose topics explicit study days first (counting only study days), and move
+  // explicit topics off weekly off days, then let the base scheduler place the tasks.
+  let cursor = nextStudyDay(startDate, Math.max(1, startDay), skipWeekdays);
+  let usedOnCursor = 0;
+  const adjusted = topics.map((topic) => {
+    const d = Number(topic.day);
+    if (d >= 1) {
+      const nd = nextStudyDay(startDate, d, skipWeekdays);
+      return nd === d ? topic : { ...topic, day: nd };
+    }
+    if (topic.completed) return topic;
+    const day = cursor;
+    usedOnCursor++;
+    if (usedOnCursor >= per) {
+      usedOnCursor = 0;
+      cursor = nextStudyDay(startDate, cursor + 1, skipWeekdays);
+    }
+    return { ...topic, day };
+  });
+  const before = taskIds(days);
+  const res = baseScheduleTopics({ topics: adjusted, days, duration, startDay, perDay, minutes, windowStart, windowEnd, roadmapId });
+  const createdIds = new Set([...taskIds(res.days)].filter((id) => !before.has(id)));
+  const cleaned = dropSlotDuplicates(res.days, createdIds, true);
+  // Topics whose duplicate task was dropped are shown in the slot on their placed day.
+  const placedDay = { ...res.placedDay };
+  adjusted.forEach((t) => { if (Number(t.day) >= 1 && !(t.id in placedDay)) placedDay[t.id] = Number(t.day); });
+  return {
+    ...res,
+    days: cleaned.days,
+    created: Math.max(0, res.created - cleaned.dropped),
+    viaSlot: cleaned.dropped,
+    placedDay,
+  };
+}
+
+export function retargetTopicTasks(days, assign) {
+  const moved = baseRetargetTopicTasks(days, assign);
+  return dropSlotDuplicates(moved).days;
+}
+
+export function spreadTopicsAcrossDays(topics, { startDay = 1, perDay = 1, duration, skipWeekdays = [], startDate = null }) {
+  const loose = topics.filter((t) => isLooseTopic(t, duration));
+  const studyDays = [];
+  for (let d = Math.max(1, startDay); d <= duration; d++) {
+    if (!isSkipDay(startDate, d, skipWeekdays)) studyDays.push(d);
+  }
+  const per = Math.max(perDay, Math.ceil(loose.length / Math.max(1, studyDays.length)) || 1);
+  const assign = {}, prev = {};
+  loose.forEach((t, i) => {
+    assign[t.id] = studyDays[Math.min(studyDays.length - 1, Math.floor(i / per))] ?? duration;
+    prev[t.id] = Number(t.day) >= 1 ? Number(t.day) : null;
+  });
+  const lastDay = loose.length ? Math.max(...Object.values(assign)) : startDay;
+  return { assign, prev, count: loose.length, perDay: per, lastDay };
+}

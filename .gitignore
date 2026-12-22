@@ -7,3 +7,4 @@ android/local.properties
 android/**/build/
 android/app/google-services.json
 android/.idea/
+*.bak-*

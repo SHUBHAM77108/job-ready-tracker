@@ -89,3 +89,25 @@
   .sn-tile{min-height:112px;padding:12px}
   .sn-view-actions .button{flex:1 1 auto;justify-content:center}
 }
+
+/* --- Roadmap summary, weekly-off chips, import duplicates, backup reminder (2026-12-22 fixes) --- */
+.roadmap-summary{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:13.5px;line-height:1.45}
+.roadmap-summary strong{color:var(--green)}
+.skip-days{margin-top:14px;display:grid;gap:8px}
+.skip-days-row{display:flex;flex-wrap:wrap;gap:8px}
+.skip-day-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:700;cursor:pointer;user-select:none;transition:border-color .15s,background .15s}
+.skip-day-chip:hover{border-color:color-mix(in srgb,var(--green) 55%,var(--line))}
+.skip-day-chip.selected{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.skip-day-chip input{accent-color:var(--green);margin:0}
+.dup-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--green-soft);color:var(--green);font-size:11px;font-weight:700;white-space:nowrap}
+.backup-reminder{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:14px}
+.button{transition:filter .15s,transform .1s,box-shadow .15s}
+.button:hover:not(:disabled){filter:brightness(1.06)}
+.button:active:not(:disabled){transform:translateY(1px)}
+.button:focus-visible,.icon-button:focus-visible,.link-button:focus-visible,.skip-day-chip:focus-within{outline:2px solid var(--green);outline-offset:2px}
+.icon-button{transition:background .15s,color .15s}
+@media(max-width:700px){
+  .roadmap-summary{flex-direction:column;gap:4px}
+  .skip-day-chip{padding:8px 11px}
+  .panel-heading .button{flex:1 1 auto;justify-content:center}
+}

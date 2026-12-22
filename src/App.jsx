@@ -6,9 +6,9 @@ import { auth, firebaseEnabled } from "./firebase";
 import { logout } from "./services/authService";
 import { remindersActive } from "./services/reminders";
 import SpecialNotes from "./components/SpecialNotes";
-import { retargetTopicTasks } from "./services/scheduling";
+import { retargetTopicTasks, stateSizeKB } from "./services/scheduling";
 import { useAuth } from "./hooks/useAuth";
-import { useTracker } from "./hooks/useTracker";
+import { useTracker } from "./hooks/useTrackerChunked";
 import Sidebar from "./components/Sidebar";
 import BottomNav from "./components/BottomNav";
 import SplashScreen from "./components/SplashScreen";
@@ -78,11 +78,16 @@ export default function App() {
  const titleMap={"/":"Overview","/daily":"Daily tracker","/roadmap":"Learning roadmap","/projects":"Projects","/applications":"Job applications","/resources":"Timetable & resources","/settings":"Settings","/analytics":"Analytics","/history":"Activity history"};
  const routeTitle=titleMap[location.pathname]||"Workspace";
  const bellOn=remindersActive(state.settings);
+ const sizeKB=stateSizeKB(state);
+ const [backupDismissed,setBackupDismissed]=useState(()=>{try{return Date.now()-Number(localStorage.getItem("job-ready-backup-reminder-dismissed")||0)<7*86400000;}catch{return false;}});
+ const lastExport=(()=>{try{return Number(localStorage.getItem("job-ready-last-export")||0);}catch{return 0;}})();
+ const backupDue=!backupDismissed&&(!lastExport||Date.now()-lastExport>7*86400000);
+ const dismissBackup=()=>{try{localStorage.setItem("job-ready-backup-reminder-dismissed",String(Date.now()));}catch{}setBackupDismissed(true);};
  return withSplash(<div className="app-shell">
  <Sidebar mobileOpen={mobileOpen} onNavigate={()=>setMobileOpen(false)} roadmapCount={state.roadmap.length} projectCount={state.projects.length}/>
  <main className="main-area"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumbs">Workspace <span>›</span> <strong>{routeTitle}</strong></div></div><div className="topbar-actions"><button className="icon-button special-notes-button" title="Special notes" aria-label={`Special notes${(state.specialNotes||[]).length?`, ${(state.specialNotes||[]).length} saved`:""}`} onClick={()=>setNotesOpen(true)}><BookMarked size={18}/>{(state.specialNotes||[]).length>0&&<span className="sn-count">{(state.specialNotes||[]).length}</span>}</button><button className={`icon-button bell-button ${bellOn?"is-on":"is-off"}`} title={bellOn?"Reminders are on":"Reminders are off — open settings"} aria-label={bellOn?"Reminders are on. Open reminder settings":"Reminders are off. Open reminder settings"} onClick={()=>navigate("/settings")}>{bellOn?<Bell size={18}/>:<BellOff size={18}/>}</button><ProfileMenu user={effectiveUser} onLogout={signOut}/></div></header>
  {notesOpen&&<SpecialNotes state={state} update={update} flash={flash} onClose={()=>setNotesOpen(false)}/>}
- <div className="page-content">{syncError&&<div className="sync-warning">{syncError}</div>}{toast&&<div className="toast"><span>{toast.message}</span>{state.undoItem&&<button onClick={undo}>Undo</button>}<button aria-label="Dismiss" onClick={()=>setToast(null)}>×</button></div>}{state.undoItem&&!toast&&<div className="toast"><span>Item removed.</span><button onClick={undo}>Undo</button><button aria-label="Dismiss" onClick={()=>update(s=>({...s,undoItem:null}))}>×</button></div>}
+ <div className="page-content">{syncError&&<div className="sync-warning" role="alert">{syncError}</div>}{sizeKB>92160&&<div className="sync-warning" role="alert">Data bahut bada ho gaya hai ({Math.round(sizeKB/1024)} MB). Cloud sync ki limit 100 MB hai — limit paar hui to data cloud par save nahi hoga. <button className="link-button" onClick={()=>navigate("/settings")}>Settings se backup export karo</button></div>}{backupDue&&sizeKB<=92160&&<div className="notice-box backup-reminder">Ek hafte se zyada ho gaya, backup export nahi kiya. <button className="link-button" onClick={()=>navigate("/settings")}>Settings → Export JSON backup</button><button className="link-button" onClick={dismissBackup} aria-label="Backup reminder band karo">Abhi nahi</button></div>}{toast&&<div className="toast"><span>{toast.message}</span>{state.undoItem&&<button onClick={undo}>Undo</button>}<button aria-label="Dismiss" onClick={()=>setToast(null)}>×</button></div>}{state.undoItem&&!toast&&<div className="toast"><span>Item removed.</span><button onClick={undo}>Undo</button><button aria-label="Dismiss" onClick={()=>update(s=>({...s,undoItem:null}))}>×</button></div>}
  <Routes>
  <Route path="/" element={<Dashboard state={state} update={update} flash={flash} selectedDay={selectedDay} setSelectedDay={setSelectedDay} navigate={navigate}/>}/>
  <Route path="/daily" element={<DailyTracker state={state} update={update} selectedDay={selectedDay} setSelectedDay={setSelectedDay} flash={flash} search={search}/>}/>
