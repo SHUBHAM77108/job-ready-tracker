@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Lock, NotebookPen,
-  FileSpreadsheet, Link2, MoreVertical, Paperclip, Pencil, Play, Plus, Repeat, Save, Star, Trash2,
+  Briefcase, ExternalLink, FileSpreadsheet, Link2, MoreVertical, Paperclip, Pencil, Play, Plus, Repeat, Save, Star, Trash2,
 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Button from "../components/Button";
@@ -17,6 +17,7 @@ import { linkedRoadmapTopics } from "../services/roadmapLinks.jsx";
 import TaskWorkModal from "../components/TaskWorkModal";
 import TaskResourcesModal from "../components/TaskResourcesModal.jsx";
 import { buildTaskResourceMap, taskResourceKey, withTaskResourceLinks } from "../services/taskResources.jsx";
+import { legacyDayWork, myWorkCount, myWorkItems, withMyWork } from "../services/myWork.jsx";
 import { workItemCount } from "../services/taskWork";
 import {
   MAX_PLAN_DAYS, changeDuration, clusterTasks, findConflicts, isActive, isDayLocked, overlapKind, overlapText,
@@ -42,6 +43,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const [detail, setDetail] = useState(null);
   const [workFor, setWorkFor] = useState(null);   // task whose "Notes & resources" pop-up is open
   const [resourcesFor, setResourcesFor] = useState(null);   // task whose Resources pop-up is open
+  const [myWorkFor, setMyWorkFor] = useState(null);   // task whose "My work" (this day only) pop-up is open
   const [conflict, setConflict] = useState(null);   // {destination, hits, task}
   const [pick, setPick] = useState("none");         // which clashing task gets priority
   const [unlockAsk, setUnlockAsk] = useState(null); // {run}
@@ -65,6 +67,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const tasks = Array.isArray(day.tasks) ? day.tasks : [];
   const workTask = workFor ? tasks.find(t => t.id === workFor) || null : null;
   const resourcesTask = resourcesFor ? tasks.find(t => t.id === resourcesFor) || null : null;
+  const myWorkTask = myWorkFor ? tasks.find(t => t.id === myWorkFor) || null : null;
   // Resources belong to the task name: a link added on any day shows on the
   // same task every day. Merge the shared list into the pop-ups so old
   // one-day links appear everywhere too.
@@ -142,6 +145,13 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
   const saveResourceLinks = (task, links) => {
     update(s => withTaskResourceLinks(s, task.name, links));
     flash("Resources saved — shown on this task every day");
+  };
+  // "My work" pop-up: what was actually done in this task on THIS day only
+  // (e.g. a CodePen link for today's practice). Unlike Resources it never
+  // shows on the same task on another day.
+  const saveMyWork = (task, items) => {
+    update(s => withMyWork(s, selectedDay, task.id, items));
+    flash("My work saved — only for this day");
   };
   const saveWork = (task, work) => {
     update(s => {
@@ -254,6 +264,7 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
           {!isDone && st === "progress" && <Button onClick={guard(() => status(task.id, "completed"))}><Check size={13} /> {src === "roadmap" ? "Learned" : "Done"}</Button>}
           {!isDone && <Button variant="secondary" onClick={guard(() => pauseResume(task))} aria-label={st === "paused" ? "Resume" : "Pause"}>{st === "paused" ? <Play size={13} /> : <Clock3 size={13} />}<span className="hide-sm"> {st === "paused" ? "Resume" : "Pause"}</span></Button>}
           {(() => { const n = sharedLinksOf(task).length; return <Button variant="secondary" className={`resources-btn ${n ? "has-resources" : ""}`} aria-label={`Resources for ${task.name}`} title="Video, playlist and website links for this task — shown every day" onClick={() => setResourcesFor(task.id)}><Link2 size={14} /> Resources{n > 0 ? ` · ${n}` : ""}</Button>; })()}
+          {(() => { const n = myWorkCount(task); return <Button variant="secondary" className={`resources-btn mywork-btn ${n ? "has-resources" : ""}`} aria-label={`My work for ${task.name} on this day`} title="What you did in this task on this day — link, text or image, only for this day" onClick={() => setMyWorkFor(task.id)}><Briefcase size={14} /> My work{n > 0 ? ` · ${n}` : ""}</Button>; })()}
           <select aria-label={`Change ${task.name} status`} value={selectValue} onChange={e => guard(status)(task.id, e.target.value)}>{STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{v === "upcoming" ? upcomingLabel : l}</option>)}{selectValue === "ready" && <option value="ready">Ready</option>}</select>
           <div className="tmenu-wrap">
             <Button variant="secondary" className="tmenu-btn" aria-haspopup="menu" aria-expanded={openMenu === task.id} aria-label={`More actions for ${task.name}`} title="More actions" onClick={() => setOpenMenu(openMenu === task.id ? null : task.id)}><MoreVertical size={22} strokeWidth={2.4} /></Button>
@@ -390,6 +401,23 @@ export default function DailyTracker({ state, update, selectedDay, setSelectedDa
 
     {detailTask && <TaskDetail task={withSharedLinks(detailTask)} state={state} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onClose={() => setDetail(null)} onEdit={() => { setEditing({ ...detailTask }); setDetail(null); }} onWork={guard(() => { setWorkFor(detailTask.id); setDetail(null); })} />}
     {resourcesTask && <TaskResourcesModal task={withSharedLinks(resourcesTask)} dateLabel="Shown on this task every day" onSaveLinks={links => saveResourceLinks(resourcesTask, links)} onClose={() => setResourcesFor(null)} />}
+    {myWorkTask && <TaskResourcesModal
+      task={{ ...myWorkTask, work: { links: myWorkItems(myWorkTask) } }}
+      title="My work" dateLabel={`Day ${selectedDay} · ${formatDate(date)} · only this day`}
+      emptyTitle="No work added for this day yet"
+      emptyText="Add what you did in this task today — a code editor, GitHub or demo link, a text note, or an image. It stays on this day only; Resources are the links shown every day."
+      addTitle="Add today's work" itemLabel="work item" titlePlaceholder="e.g. Variable practice questions"
+      onSaveLinks={items => saveMyWork(myWorkTask, items)} onClose={() => setMyWorkFor(null)}
+      extra={(() => { const old = legacyDayWork(myWorkTask); return old.count ? <section className="mywork-legacy">
+        <h3>Earlier notes for this day</h3>
+        <p>Saved before My work — kept here for this day only. Edit them from Notes, resources &amp; images.</p>
+        {old.note && <div className="mywork-legacy-note">{old.note}</div>}
+        {old.logs.map((log, i) => <div className="mywork-legacy-row" key={log.id || i}>
+          <span>{log.note || "Work log"}{Number(log.minutes) > 0 ? ` · ${log.minutes} min` : ""}</span>
+          {log.url && <a href={log.url} target="_blank" rel="noreferrer">Open <ExternalLink size={12} /></a>}
+        </div>)}
+        {old.images.map((im, i) => <a className="res-image-preview" key={im.id || i} href={im.url} target="_blank" rel="noreferrer"><img src={im.url} alt={im.caption || "Work image"} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.closest(".res-image-preview").style.display = "none"; }} /></a>)}
+      </section> : null; })()} />}
     {workTask && <TaskWorkModal task={withSharedLinks(workTask)} dateLabel={`Day ${selectedDay} · ${formatDate(date)}`} onSave={work => saveWork(workTask, work)} onClose={() => setWorkFor(null)} />}
 
     {conflict && <ConflictDialog

@@ -58,9 +58,9 @@ export const RESOURCE_TYPE_OPTIONS = [
 
 // Fields for one resource, switched by the type the user selected.
 // value: { title, url, text } — onChange(patch)
-export function ResourceFields({ type, value, onChange, autoFocus }) {
+export function ResourceFields({ type, value, onChange, autoFocus, titlePlaceholder }) {
   return <>
-    <label>Title<input value={value.title} onChange={e => onChange({ title: e.target.value })} placeholder={type === "text" ? "e.g. Key points" : type === "image" ? "e.g. Diagram" : "e.g. Closures video"} autoFocus={autoFocus} /></label>
+    <label>Title<input value={value.title} onChange={e => onChange({ title: e.target.value })} placeholder={titlePlaceholder || (type === "text" ? "e.g. Key points" : type === "image" ? "e.g. Diagram" : "e.g. Closures video")} autoFocus={autoFocus} /></label>
     {type === "text"
       ? <label>Text<textarea rows={4} value={value.text} onChange={e => onChange({ text: e.target.value })} placeholder="Write the note here…" /></label>
       : <label>{type === "image" ? "Image URL" : "Link"}<input value={value.url} onChange={e => onChange({ url: e.target.value })} placeholder={type === "image" ? "https://…/image.png" : "Paste a video, playlist or website link"} inputMode="url" autoCapitalize="none" /></label>}
@@ -83,7 +83,13 @@ export function buildResource(type, value, id) {
 // Pop-up behind every task's Resources button: see, open, add, edit and
 // delete the links / text notes / images saved for that task.
 // Every change saves straight away through onSaveLinks(links).
-export default function TaskResourcesModal({ task, dateLabel, onSaveLinks, onClose }) {
+// The same pop-up also serves "My work" (one day's own record of what was
+// done): callers pass that day's items in task.work.links and override the
+// wording. `extra` renders older per-day records under the list.
+export default function TaskResourcesModal({ task, dateLabel, onSaveLinks, onClose,
+  title = "Resources", emptyTitle = "No resources yet",
+  emptyText = "Add a link, a text note or an image for this task below — it will show on this task every day, and on the Timetable & resources page.",
+  addTitle = "Add a resource", itemLabel = "resource", titlePlaceholder, extra = null }) {
   const [links, setLinks] = useState(() => [...(task.work?.links || [])]);
   const [type, setType] = useState("link");
   const [draft, setDraft] = useState({ title: "", url: "", text: "" });
@@ -121,13 +127,13 @@ export default function TaskResourcesModal({ task, dateLabel, onSaveLinks, onClo
     if (editingId === id) setEditingId(null);
   };
 
-  return <Modal title="Resources" subtitle={`${task.name}${dateLabel ? ` · ${dateLabel}` : ""}`} size="lg" onClose={onClose}>
+  return <Modal title={title} subtitle={`${task.name}${dateLabel ? ` · ${dateLabel}` : ""}`} size="lg" onClose={onClose}>
     <div className="task-resources">
       {links.length === 0
         ? <div className="empty-state small res-empty">
             <div className="empty-icon"><Link2 size={22} /></div>
-            <h3>No resources yet</h3>
-            <p>Add a link, a text note or an image for this task below — it will show on this task every day, and on the Timetable &amp; resources page.</p>
+            <h3>{emptyTitle}</h3>
+            <p>{emptyText}</p>
           </div>
         : <ul className="res-list">
             {links.map(link => {
@@ -135,10 +141,10 @@ export default function TaskResourcesModal({ task, dateLabel, onSaveLinks, onClo
               if (editingId === link.id) return <li className="res-row res-row-editing" key={link.id}>
                 <div className="res-edit-fields">
                   <SingleSelectMenu label="Type" options={RESOURCE_TYPE_OPTIONS} value={editType} onChange={setEditType} />
-                  <ResourceFields type={editType} value={editDraft} onChange={patch => setEditDraft(d => ({ ...d, ...patch }))} />
+                  <ResourceFields type={editType} value={editDraft} titlePlaceholder={titlePlaceholder} onChange={patch => setEditDraft(d => ({ ...d, ...patch }))} />
                 </div>
                 <div className="res-row-actions">
-                  <button type="button" className="icon-button res-save" aria-label="Save resource" title="Save" onClick={() => saveEdit(link.id)}><Check size={16} /></button>
+                  <button type="button" className="icon-button res-save" aria-label={`Save ${itemLabel}`} title="Save" onClick={() => saveEdit(link.id)}><Check size={16} /></button>
                   <button type="button" className="icon-button" aria-label="Cancel editing" title="Cancel" onClick={() => setEditingId(null)}><X size={16} /></button>
                 </div>
               </li>;
@@ -152,23 +158,24 @@ export default function TaskResourcesModal({ task, dateLabel, onSaveLinks, onClo
                   {kind.id === "image" && <a className="res-image-preview" href={link.url} target="_blank" rel="noreferrer"><img src={link.url} alt={link.title || "Resource image"} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.closest(".res-image-preview").style.display = "none"; }} /></a>}
                 </span>
                 <span className="res-row-actions">
-                  <button type="button" className="icon-button" aria-label={`Edit ${link.title || "resource"}`} title="Edit" onClick={() => startEdit(link)}><Pencil size={15} /></button>
-                  <button type="button" className="icon-button danger" aria-label={`Delete ${link.title || "resource"}`} title="Delete" onClick={() => removeResource(link.id)}><Trash2 size={15} /></button>
+                  <button type="button" className="icon-button" aria-label={`Edit ${link.title || itemLabel}`} title="Edit" onClick={() => startEdit(link)}><Pencil size={15} /></button>
+                  <button type="button" className="icon-button danger" aria-label={`Delete ${link.title || itemLabel}`} title="Delete" onClick={() => removeResource(link.id)}><Trash2 size={15} /></button>
                 </span>
               </li>;
             })}
           </ul>}
 
       <form className="res-add" onSubmit={addResource}>
-        <h3><Plus size={15} /> Add a resource</h3>
+        <h3><Plus size={15} /> {addTitle}</h3>
         <SingleSelectMenu label="Type" options={RESOURCE_TYPE_OPTIONS} value={type} onChange={setType} />
         <div className="res-add-fields">
-          <ResourceFields type={type} value={draft} onChange={patch => setDraft(d => ({ ...d, ...patch }))} />
+          <ResourceFields type={type} value={draft} titlePlaceholder={titlePlaceholder} onChange={patch => setDraft(d => ({ ...d, ...patch }))} />
           <Button type="submit"><Plus size={14} /> Add</Button>
         </div>
         {error && <div className="error-box" role="alert">{error}</div>}
       </form>
 
+      {extra}
       <div className="form-actions"><Button variant="secondary" type="button" onClick={onClose}>Done</Button></div>
     </div>
   </Modal>;

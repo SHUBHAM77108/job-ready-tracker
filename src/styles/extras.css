@@ -765,3 +765,14 @@ button.topic-toggle:focus-visible{outline:2px solid var(--green);outline-offset:
   .roadmap-item .icon-button{width:38px;height:38px}
   .tt-editor-table table{min-width:860px}
 }
+
+/* My work: this day's own record on a task, next to Resources (every day) */
+.tcard-actions .mywork-btn{white-space:nowrap}
+.mywork-legacy{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.mywork-legacy h3{margin:0;font-size:14px;color:var(--ink)}
+.mywork-legacy p{margin:0;font-size:12.5px;color:var(--muted)}
+.mywork-legacy-note{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.55;color:var(--ink);padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.mywork-legacy-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--ink);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow-wrap:anywhere}
+.mywork-legacy-row a{display:inline-flex;align-items:center;gap:5px;flex:none;color:var(--green);font-weight:700;text-decoration:none}
+.mywork-legacy-row a:hover{text-decoration:underline}
+@media (max-width:640px){.tcard-actions .mywork-btn{min-height:40px}}
